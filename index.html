@@ -167,7 +167,8 @@
   // ---------- state ----------
   let mode = "today";
   let t = 0;
-  let playing = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let started = false;   // waits for the first click
+  let playing = false;
   let moneyShown = 0;
   let last = performance.now();
 
@@ -752,6 +753,29 @@
     ctx.restore();
   }
 
+  // ---------- place labels ----------
+  function sitePlate(txt, x) {
+    const w = txt.length * 10 + 26;
+    rrect(x - w / 2, GROUND + 26, w, 30, 4, "rgba(16,20,26,.78)");
+    label(txt, x, GROUND + 47, 14, HIVIS);
+  }
+  function drawPlates() {
+    sitePlate("OFFICE", 235);
+    sitePlate("SITE 1", 640);
+    sitePlate("SITE 2", 1050);
+    sitePlate("SITE 3", 1380);
+  }
+
+  // ---------- start overlay ----------
+  function drawStartOverlay(now) {
+    ctx.fillStyle = "rgba(8,10,18,.55)";
+    ctx.fillRect(0, 0, W, H);
+    const r = 66 * (1 + Math.sin(now * 2) * 0.03);
+    circle(W / 2, H / 2, r + 10, "rgba(16,18,22,.85)");
+    circle(W / 2, H / 2, r, HIVIS);
+    tri(W / 2 - 16, H / 2 - 28, W / 2 - 16, H / 2 + 28, W / 2 + 32, H / 2, "#101216");
+  }
+
   // ---------- HUD sync ----------
   const fmtMoney = v => (v < 0 ? "−$" : v > 0 ? "+$" : "$") + Math.abs(Math.round(v)).toLocaleString();
   function syncHud() {
@@ -770,8 +794,15 @@
     const dt = Math.min(0.05, (nowMs - last) / 1000);
     last = nowMs;
     if (playing) {
-      t += dt / DAY_SECONDS;
-      if (t >= 1) t = 0;
+      // when narrating, the audio track is the clock — never seek it mid-play
+      const a = soundOn && tracks[mode];
+      if (a && a.duration > 0 && (!a.paused || a.ended)) {
+        if (a.ended) { t = 0; a.currentTime = 0; a.play().catch(() => {}); }
+        else t = Math.min(a.currentTime / a.duration, 0.9999);
+      } else {
+        t += dt / DAY_SECONDS;
+        if (t >= 1) t = 0;
+      }
     }
     const target = moneyTarget(t, mode);
     moneyShown += (target - moneyShown) * Math.min(1, dt * 6);
@@ -801,6 +832,7 @@
     drawTruck(t, now);
     drawCrews(t, now);
     drawEvents(t, now);
+    drawPlates();
 
     // day/night dimmer over scene
     const l = lightAt(t);
@@ -808,8 +840,9 @@
     ctx.fillRect(0, 0, W, H);
 
     drawInvoice(t, now);
+    if (!started) drawStartOverlay(now);
     syncHud();
-    syncAudio();
+    syncAudio(false);
     if (!fallback) requestAnimationFrame(frame);
   }
 
@@ -821,13 +854,32 @@
   }, 400);
 
   // ---------- controls ----------
+  function startSim() {
+    if (started) return;
+    started = true;
+    playing = true;
+    soundOn = true;
+    soundBtn.textContent = "🔊";
+    canvas.style.cursor = "";
+    syncAudio(true);
+  }
+  canvas.style.cursor = "pointer";
+  canvas.addEventListener("click", startSim);
+  window.addEventListener("keydown", e => {
+    if (!started && (e.key === " " || e.key === "Enter")) { e.preventDefault(); startSim(); }
+  });
   document.querySelectorAll(".modes button").forEach(btn => {
     btn.addEventListener("click", () => {
       mode = btn.dataset.mode;
       document.body.dataset.mode = mode;
+      syncAudio(true);
     });
   });
-  playBtn.addEventListener("click", () => { playing = !playing; });
+  playBtn.addEventListener("click", () => {
+    if (!started) return startSim();
+    playing = !playing;
+    syncAudio(true);
+  });
 
   // ---------- narration ----------
   const soundBtn = document.getElementById("sound");
@@ -843,25 +895,28 @@
   soundBtn.addEventListener("click", () => {
     soundOn = !soundOn;
     soundBtn.textContent = soundOn ? "🔊" : "🔇";
+    syncAudio(true);
   });
-  function syncAudio() {
+  // seek only on explicit user actions (mode switch, scrub, resume) — never per frame
+  function syncAudio(seek) {
     const active = tracks[mode], other = tracks[mode === "today" ? "oros" : "today"];
     if (!other.paused) other.pause();
     const dur = active.duration;
     if (soundOn && playing && dur > 0) {
-      // map sim-day fraction onto the track so narration beats land on events
-      active.playbackRate = Math.min(1.15, Math.max(0.85, dur / DAY_SECONDS));
-      const target = t * dur;
-      if (target >= dur - 0.05) { if (!active.paused) active.pause(); return; }
-      if (Math.abs(active.currentTime - target) > 0.4) active.currentTime = target;
-      if (active.paused) active.play().catch(() => {});
+      if (seek) active.currentTime = Math.min(t * dur, dur - 0.05);
+      if (active.paused && !active.ended) active.play().catch(() => {});
     } else if (!active.paused) {
       active.pause();
     }
   }
   let scrubbing = false;
-  scrub.addEventListener("input", () => { scrubbing = true; t = Number(scrub.value) / 1000; });
-  scrub.addEventListener("change", () => { scrubbing = false; });
+  scrub.addEventListener("input", () => {
+    scrubbing = true;
+    t = Number(scrub.value) / 1000;
+    const a = tracks[mode];
+    if (!a.paused) a.pause(); // quiet while dragging
+  });
+  scrub.addEventListener("change", () => { scrubbing = false; syncAudio(true); });
 
   // event ticks on scrubber
   const ticks = document.getElementById("ticks");

@@ -1,935 +1,1013 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-AU">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>One Tuesday, twice — OROS current vs future state</title>
+<title>One Tuesday, twice</title>
+<meta name="description" content="The same Tuesday on a bulk earthworks site, played once the way your team runs it today and once with OROS.">
+<link rel="icon" href="assets/oros-icon.png">
 <style>
-  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #101216; }
+  @font-face { font-family: "Archivo"; src: url("assets/archivo.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root {
+    --ground: #06060c; --ink: #eef1f7; --muted: rgba(238,241,247,.68); --faint: rgba(238,241,247,.54);
+    --line: rgba(255,255,255,.14); --panel: rgba(255,255,255,.04);
+    --g-blue: #4d8bff; --g-cyan: #22e3ff; --g-violet: #c94dff; --ok: #4cc38a; --bad: #f07886; --hivis: #ffd23f;
+    --grad: linear-gradient(90deg, var(--g-blue), var(--g-cyan), var(--g-violet));
+    --sans: "Archivo", ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ground); color: var(--ink); font-family: var(--sans); }
   #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  button { font-family: var(--sans); }
 
-  .hud { position: fixed; left: 0; right: 0; display: flex; align-items: center; gap: 12px; padding: 14px 16px; z-index: 5; pointer-events: none; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .hud { position: fixed; left: 0; right: 0; display: flex; align-items: center; gap: 12px; padding: 14px 16px; z-index: 5; pointer-events: none; transition: opacity .3s; }
   .hud > * { pointer-events: auto; }
-  .hud-top { top: 0; justify-content: space-between; flex-wrap: wrap; }
+  .hud-top { top: 0; justify-content: space-between; }
   .hud-bottom { bottom: 0; padding-bottom: 16px; }
+  body.hidehud .hud { opacity: 0; pointer-events: none; }
 
-  .modes { display: flex; border-radius: 999px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.45); }
-  .modes button {
-    appearance: none; border: 0; cursor: pointer;
-    font: 800 14px/1 system-ui, sans-serif; letter-spacing: .08em;
-    padding: 13px 20px; background: rgba(16,18,22,.82); color: #8a929c;
-    backdrop-filter: blur(6px);
-  }
-  .modes button:focus-visible { outline: 3px solid #ffd23f; outline-offset: -3px; }
-  body[data-mode="today"] .modes .m-today { background: #e04a3a; color: #fff; }
-  body[data-mode="oros"]  .modes .m-oros  { background: #3ddc84; color: #0c2417; }
+  .glass { background: rgba(6,6,12,.78); border: 1px solid var(--line); backdrop-filter: blur(10px); box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+  .acts { display: flex; border-radius: 999px; overflow: hidden; }
+  .acts button { appearance: none; border: 0; cursor: pointer; font-weight: 800; font-size: 12px; letter-spacing: .18em; padding: 13px 18px; background: transparent; color: var(--faint); }
+  .acts button:focus-visible { outline: 2px solid var(--g-cyan); outline-offset: -2px; }
+  body[data-act="today"] .acts .a-today { background: #e04a3a; color: #fff; }
+  body[data-act="oros"]  .acts .a-oros  { background: var(--grad); color: #06060c; }
 
-  .clock {
-    font: 700 20px/1 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums;
-    color: #f3f5f7; background: rgba(16,18,22,.82); border-radius: 999px; padding: 12px 18px;
-    letter-spacing: .06em; box-shadow: 0 4px 18px rgba(0,0,0,.45);
-  }
-  .money {
-    font: 800 22px/1 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums;
-    border-radius: 999px; padding: 12px 20px; letter-spacing: .02em;
-    background: rgba(16,18,22,.82); box-shadow: 0 4px 18px rgba(0,0,0,.45);
-    min-width: 128px; text-align: right; transition: color .3s;
-  }
-  body[data-mode="today"] .money { color: #ff6a5a; }
-  body[data-mode="oros"]  .money { color: #3ddc84; }
+  .clock { font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; letter-spacing: .08em; padding: 11px 18px; border-radius: 999px; }
+  .money { border-radius: 16px; padding: 8px 16px 9px; min-width: 190px; text-align: right; }
+  .money .k { font-size: 10px; letter-spacing: .18em; color: var(--faint); font-weight: 600; }
+  .money .v { font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .money .s { font-size: 11px; letter-spacing: .12em; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  body[data-act="today"] .money .s { color: var(--bad); }
+  body[data-act="oros"]  .money .s { color: var(--ok); }
 
-  .play {
-    appearance: none; border: 0; cursor: pointer; flex: none;
-    width: 46px; height: 46px; border-radius: 50%;
-    background: rgba(16,18,22,.82); color: #f3f5f7; font-size: 17px;
-    box-shadow: 0 4px 18px rgba(0,0,0,.45); display: grid; place-items: center;
-  }
-  .play:focus-visible { outline: 3px solid #ffd23f; }
+  .btn { appearance: none; border: 0; cursor: pointer; flex: none; width: 46px; height: 46px; border-radius: 50%; color: var(--ink); font-size: 16px; display: grid; place-items: center; }
+  .btn:focus-visible { outline: 2px solid var(--g-cyan); }
+  .btn[aria-pressed="false"] { color: var(--faint); }
+  .scrub-wrap { position: relative; flex: 1; height: 46px; display: flex; align-items: center; border-radius: 999px; padding: 0 22px; }
+  .scrub { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 2px; background: rgba(255,255,255,.16); outline: none; margin: 0; position: relative; z-index: 2; }
+  .scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); border: 3px solid var(--ground); cursor: pointer; }
+  .scrub::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--ink); border: 3px solid var(--ground); cursor: pointer; }
+  .scrub:focus-visible { outline: 2px solid var(--g-cyan); outline-offset: 6px; }
+  .ticks { position: absolute; left: 22px; right: 22px; top: 50%; height: 0; z-index: 3; pointer-events: none; }
+  .ticks button { position: absolute; top: -9px; width: 18px; height: 18px; margin-left: -9px; border: 0; padding: 0; background: transparent; cursor: pointer; pointer-events: auto; }
+  .ticks button::after { content: ""; position: absolute; left: 6px; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--hivis); }
+  body[data-act="oros"] .ticks button::after { background: var(--g-cyan); }
+  .ticks button:focus-visible { outline: 2px solid var(--g-cyan); border-radius: 50%; }
+  .tip { position: fixed; z-index: 7; padding: 6px 10px; border-radius: 8px; font-size: 12px; letter-spacing: .04em; white-space: nowrap; transform: translate(-50%, -100%); pointer-events: none; opacity: 0; transition: opacity .12s; }
+  .tip.on { opacity: 1; }
+  .tip b { font-weight: 800; letter-spacing: .12em; font-size: 11px; color: var(--faint); margin-right: 6px; }
 
-  .scrub-wrap { position: relative; flex: 1; height: 46px; display: flex; align-items: center;
-    background: rgba(16,18,22,.82); border-radius: 999px; padding: 0 20px;
-    box-shadow: 0 4px 18px rgba(0,0,0,.45); }
-  .scrub { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 3px;
-    background: #3a4048; outline: none; margin: 0; }
-  .scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
-    background: #ffd23f; border: 3px solid #101216; cursor: pointer; }
-  .scrub::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%;
-    background: #ffd23f; border: 3px solid #101216; cursor: pointer; }
-  .scrub:focus-visible { outline: 2px solid #ffd23f; outline-offset: 4px; }
-  .ticks { position: absolute; left: 20px; right: 20px; top: 50%; height: 0; pointer-events: none; }
-  .ticks i { position: absolute; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: #ffd23f; opacity: .8; }
+  #cap { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 4; max-width: min(820px, calc(100% - 32px)); padding: 10px 18px; border-radius: 14px; font-size: clamp(14px, 1.7vw, 21px); line-height: 1.35; text-align: center; text-wrap: balance; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #cap.on { opacity: 1; }
+  body.nocap #cap { display: none; }
 
-  @media (max-width: 620px) {
+  .overlay { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; background: radial-gradient(60% 60% at 30% 20%, rgba(77,139,255,.10), transparent 60%), radial-gradient(50% 60% at 75% 80%, rgba(201,77,255,.10), transparent 60%), rgba(6,6,12,.92); opacity: 0; pointer-events: none; transition: opacity .5s; }
+  .overlay.on { opacity: 1; pointer-events: auto; }
+  .overlay::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size: 48px 48px; mask-image: radial-gradient(70% 70% at 50% 50%, #000 30%, transparent 100%); pointer-events: none; }
+  .card { position: relative; text-align: center; padding: 24px 28px; max-width: 640px; width: calc(100% - 32px); }
+  .card img { width: 84px; height: 84px; border-radius: 22px; display: block; margin: 0 auto 18px; box-shadow: 0 10px 40px rgba(201,77,255,.25), 0 0 0 1px var(--line); }
+  .wordmark { font-weight: 600; letter-spacing: .42em; font-size: 22px; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; padding-left: .42em; }
+  .eyebrow { font-size: 11px; letter-spacing: .22em; color: var(--faint); font-weight: 600; margin-top: 10px; }
+  .card h1 { font-size: clamp(34px, 6vw, 62px); font-weight: 800; letter-spacing: -.02em; margin: 34px 0 10px; line-height: 1; }
+  .card p { color: var(--muted); font-size: clamp(15px, 1.8vw, 18px); line-height: 1.5; margin: 0 auto; max-width: 46ch; }
+  .card .big { font-size: clamp(38px, 7vw, 72px); font-weight: 800; letter-spacing: -.02em; line-height: 1; margin: 30px 0 12px; font-variant-numeric: tabular-nums; }
+  .card .big.bad { color: var(--bad); }
+  .card .big.ok { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 34px; }
+  .cta { appearance: none; cursor: pointer; border-radius: 999px; padding: 15px 28px; font-weight: 800; font-size: 13px; letter-spacing: .16em; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  .cta.primary { background: var(--grad); color: #06060c; border-color: transparent; box-shadow: 0 8px 30px rgba(34,227,255,.25); }
+  .cta:focus-visible { outline: 2px solid var(--g-cyan); outline-offset: 3px; }
+  .hint { margin-top: 26px; font-size: 12px; letter-spacing: .06em; color: var(--faint); }
+  .hint kbd { font-family: inherit; border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; margin: 0 2px; color: var(--muted); }
+  .contact { margin-top: 30px; font-size: 13px; color: var(--faint); letter-spacing: .04em; }
+  .contact a { color: var(--muted); text-decoration: none; }
+
+  @media (max-width: 720px) {
     .clock { display: none; }
-    .modes button { padding: 12px 14px; font-size: 12px; }
-    .money { font-size: 17px; min-width: 0; }
+    .acts button { padding: 12px 12px; font-size: 11px; }
+    .money { min-width: 0; padding: 6px 12px; }
+    .money .v { font-size: 18px; }
+    .btn.opt { display: none; }
+    #cap { bottom: 78px; }
   }
 </style>
 </head>
-<body>
+<body data-act="today" class="nocap-off">
 
-<canvas id="stage" aria-label="Animated simulation of one day on a demolition site, with and without OROS"></canvas>
+<canvas id="stage" aria-label="Animated film of one Tuesday on a bulk earthworks site, with and without OROS"></canvas>
 
 <div class="hud hud-top">
-  <div class="modes" role="group" aria-label="Mode">
-    <button type="button" class="m-today" data-mode="today">TODAY</button>
-    <button type="button" class="m-oros" data-mode="oros">WITH OROS</button>
+  <div class="acts glass" role="group" aria-label="Act">
+    <button type="button" class="a-today" data-act="today">TODAY</button>
+    <button type="button" class="a-oros" data-act="oros">WITH OROS</button>
   </div>
-  <div class="clock" id="clock">05:00</div>
-  <div class="money" id="money">$0</div>
+  <div class="clock glass" id="clock">05:00</div>
+  <div class="money glass">
+    <div class="k">CLAIMABLE TODAY</div>
+    <div class="v" id="money">$0</div>
+    <div class="s" id="moneySub">RECORDED $0</div>
+  </div>
 </div>
 
+<div id="cap" class="glass" aria-live="polite"></div>
+
 <div class="hud hud-bottom">
-  <button type="button" class="play" id="play" aria-label="Play or pause">⏸</button>
-  <button type="button" class="play" id="sound" aria-label="Narration on or off" hidden>🔇</button>
-  <div class="scrub-wrap">
+  <button type="button" class="btn glass" id="play" aria-label="Play or pause">▶</button>
+  <button type="button" class="btn glass opt" id="sound" aria-label="Narration on or off" aria-pressed="true" hidden>🔊</button>
+  <button type="button" class="btn glass opt" id="capBtn" aria-label="Captions on or off" aria-pressed="true">CC</button>
+  <div class="scrub-wrap glass">
     <input type="range" class="scrub" id="scrub" min="0" max="1000" value="0" aria-label="Time of day">
     <div class="ticks" id="ticks"></div>
+  </div>
+  <button type="button" class="btn glass opt" id="fs" aria-label="Fullscreen">⛶</button>
+</div>
+<div class="tip glass" id="tip"></div>
+
+<div class="overlay on" id="title">
+  <div class="card">
+    <img src="assets/oros-mark.png" alt="">
+    <div class="wordmark">OROS LABS</div>
+    <div class="eyebrow">REDEFINING CONSTRUCTION INTELLIGENCE</div>
+    <h1>One Tuesday, twice.</h1>
+    <p>The same Tuesday on a bulk earthworks site. Once the way your team runs it today. Once with OROS.</p>
+    <p style="margin-top:14px;font-size:14px;color:var(--faint)">A composite Tuesday. Every event on it happens on real sites every week.</p>
+    <div class="actions">
+      <button type="button" class="cta primary" id="startToday">PLAY TODAY</button>
+      <button type="button" class="cta" id="startOros">SKIP TO WITH OROS</button>
+    </div>
+    <div class="hint"><kbd>Space</kbd> pause <kbd>←</kbd><kbd>→</kbd> beats <kbd>T</kbd><kbd>O</kbd> switch act <kbd>C</kbd> captions <kbd>F</kbd> fullscreen</div>
+  </div>
+</div>
+
+<div class="overlay" id="end">
+  <div class="card">
+    <img src="assets/oros-mark.png" alt="">
+    <div class="wordmark">OROS LABS</div>
+    <div class="eyebrow" id="endEyebrow">TODAY · PROGRESS CLAIM</div>
+    <div class="big bad" id="endBig">$21,000 of $49,200</div>
+    <p id="endText">One Tuesday. One site. $28,200 your team earned and never claimed.</p>
+    <div class="actions" id="endActions"></div>
+    <div class="contact">Estimating, operations and commercial control for early works contractors.<br><a href="mailto:enquiries@oroslabs.com.au">enquiries@oroslabs.com.au</a></div>
   </div>
 </div>
 
 <script>
 (() => {
   "use strict";
-  const W = 1600, H = 900, GROUND = 700;
+
+  // =====================================================================
+  //  MONEY — the only numbers that matter. Illustrative. Change here only.
+  // =====================================================================
+  const MONEY = {
+    variation: { full: 42000, today: 21000, label: "Latent condition variation", sub: "Excavate, classify, cart 400 m³ · import VENM" },
+    dayworks:  { full: 5400,  today: 0,     label: "Dayworks · laydown area",     sub: "Grade and compact 1,200 m² · grader, roller, water cart" },
+    standby:   { full: 1800,  today: 0,     label: "Standby · Pad 4",             sub: "09:25 to 11:05 · grader, roller, 3 × truck and dog" },
+  };
+  const TOTAL = MONEY.variation.full + MONEY.dayworks.full + MONEY.standby.full;
+  const TODAY_CLAIMED = MONEY.variation.today + MONEY.dayworks.today + MONEY.standby.today;
+  const LEAK = TOTAL - TODAY_CLAIMED;
+
+  // ---------- timeline: t 0 = 05:00, 1 = 21:00 ----------
+  const DAY_SECONDS = 85;
+  const EV = {
+    plan:    [0.030, 0.115],
+    latent:  [0.130, 0.240],
+    standby: [0.276, 0.380],   // 09:25 → 11:05, machines wait (both acts)
+    hold:    [0.270, 0.420],   // beat window incl. consultant arrival
+    call:    [0.440, 0.520],
+    extra:   [0.600, 0.720],
+    knock:   [0.770, 0.870],
+    claim:   [0.945, 1.000],
+  };
+  const CHAPTERS = [
+    { t: EV.plan[0],   clock: "05:40", name: "Pre-start" },
+    { t: EV.latent[0], clock: "07:10", name: "Latent condition" },
+    { t: EV.standby[0], clock: "09:25", name: "Hold point" },
+    { t: EV.call[0],   clock: "12:05", name: "Head contractor call" },
+    { t: EV.extra[0],  clock: "14:50", name: "Verbal instruction" },
+    { t: EV.knock[0],  clock: "17:30", name: "Knock-off" },
+    { t: EV.claim[0],  clock: "21:00", name: "Progress claim" },
+  ];
+  // money becomes claimable at the same moments in both acts
+  const claimableAt = t => (t > 0.20 ? MONEY.variation.full : 0) + (t > 0.38 ? MONEY.standby.full : 0) + (t > 0.68 ? MONEY.dayworks.full : 0);
+  // ...but only OROS records it, as each card slots into the board
+  const recordedAt = (t, act) => act === "oros"
+    ? (t > 0.225 ? MONEY.variation.full : 0) + (t > 0.42 ? MONEY.standby.full : 0) + (t > 0.70 ? MONEY.dayworks.full : 0)
+    : 0;
+
+  const CAPTIONS = {
+    today: [
+      [0.030, 0.070, "Five-forty. Your project manager is already on the phone."],
+      [0.072, 0.115, "Three zones. Eleven machines. A plan that lives in one head."],
+      [0.130, 0.165, "Seven-ten. The cut hits fill it shouldn't have."],
+      [0.167, 0.205, "Your site engineer takes a photo and makes a call."],
+      [0.207, 0.245, "Then the day moves on. Nobody writes the notice."],
+      [0.272, 0.320, "Nine-twenty-five. The consultant's late for the hold point."],
+      [0.322, 0.380, "Five of your machines wait. Nobody writes down for how long."],
+      [0.440, 0.480, "Midday. The head contractor wants volumes."],
+      [0.482, 0.520, "Your answer is a guess."],
+      [0.600, 0.650, "Ten to three. “While you're there.”"],
+      [0.652, 0.720, "Your grader does the laydown. No docket, so no job."],
+      [0.770, 0.810, "Five-thirty. Everyone goes home."],
+      [0.812, 0.870, "Your site engineer stays, rebuilding Tuesday from memory."],
+      [0.945, 0.975, "Month end. Three things happened today the client should pay you for."],
+      [0.977, 1.001, "One made your claim. At half."],
+    ],
+    oros: [
+      [0.030, 0.070, "Five-forty. The plan is already on the board."],
+      [0.072, 0.115, "Your project manager reads it instead of writing it."],
+      [0.130, 0.165, "Seven-ten. The cut hits fill it shouldn't have."],
+      [0.167, 0.205, "Your site engineer says what they see. Eight seconds."],
+      [0.207, 0.245, "The notice is drafted before smoko."],
+      [0.272, 0.320, "Nine-twenty-five. The consultant's late."],
+      [0.322, 0.380, "Standby starts. So does the clock."],
+      [0.440, 0.480, "Midday. The head contractor wants volumes."],
+      [0.482, 0.520, "Your board already knows."],
+      [0.600, 0.650, "Ten to three. “While you're there.”"],
+      [0.652, 0.720, "Captured, docketed, sent for signature before your grader's finished."],
+      [0.770, 0.810, "Five-thirty. The diary writes itself."],
+      [0.812, 0.870, "Your site engineer goes home."],
+      [0.945, 0.975, "Month end. Three things happened today the client should pay you for."],
+      [0.977, 1.001, "Three made your claim. Evidence attached."],
+    ],
+  };
+
+  // ---------- stage ----------
+  const W = 1920, H = 1080, G = 790;
   const canvas = document.getElementById("stage");
   const ctx = canvas.getContext("2d");
-  const clockEl = document.getElementById("clock");
-  const moneyEl = document.getElementById("money");
-  const playBtn = document.getElementById("play");
-  const scrub = document.getElementById("scrub");
+  const $ = id => document.getElementById(id);
+  const clockEl = $("clock"), moneyEl = $("money"), moneySubEl = $("moneySub"), playBtn = $("play"), scrub = $("scrub"), capEl = $("cap");
 
   // ---------- helpers ----------
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, t) => a + (b - a) * t;
   const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
   const easeOut = t => 1 - Math.pow(1 - t, 3);
+  const easeIn = t => t * t * t;
   const easeInOut = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-  const back = t => { const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
-  // pulse in/out for a window: quick pop in, hold, fade out
-  const win = (t, a, b, fin = 0.12, fout = 0.18) => {
+  const pop = t => { const c = 1.4; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+  const win = (t, a, b, fin = 0.10, fout = 0.15) => {
     if (t <= a || t >= b) return 0;
     const p = (t - a) / (b - a);
-    if (p < fin) return back(p / fin);
+    if (p < fin) return pop(p / fin);
     if (p > 1 - fout) return 1 - easeOut((p - (1 - fout)) / fout);
     return 1;
   };
   const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  const mix = (h1, h2, t) => {
-    const a = hex(h1), b = hex(h2);
-    return `rgb(${Math.round(lerp(a[0], b[0], t))},${Math.round(lerp(a[1], b[1], t))},${Math.round(lerp(a[2], b[2], t))})`;
-  };
-  const keyColor = (stops, t) => {
-    for (let i = 0; i < stops.length - 1; i++) {
-      if (t <= stops[i + 1][0]) return mix(stops[i][1], stops[i + 1][1], seg(t, stops[i][0], stops[i + 1][0]));
-    }
-    return stops[stops.length - 1][1];
-  };
+  const mix = (h1, h2, t) => { const a = hex(h1), b = hex(h2); return `rgb(${Math.round(lerp(a[0], b[0], t))},${Math.round(lerp(a[1], b[1], t))},${Math.round(lerp(a[2], b[2], t))})`; };
+  const keyColor = (stops, t) => { for (let i = 0; i < stops.length - 1; i++) if (t <= stops[i + 1][0]) return mix(stops[i][1], stops[i + 1][1], seg(t, stops[i][0], stops[i + 1][0])); return stops[stops.length - 1][1]; };
+  const keyNum = (stops, t) => { for (let i = 0; i < stops.length - 1; i++) if (t <= stops[i + 1][0]) return lerp(stops[i][1], stops[i + 1][1], seg(t, stops[i][0], stops[i + 1][0])); return stops[stops.length - 1][1]; };
+  const path = (pts, t, ease = easeInOut) => { for (let i = 0; i < pts.length - 1; i++) if (t <= pts[i + 1][0]) return lerp(pts[i][1], pts[i + 1][1], ease(seg(t, pts[i][0], pts[i + 1][0]))); return pts[pts.length - 1][1]; };
+  const money = v => "$" + Math.abs(Math.round(v)).toLocaleString("en-AU");
+  const clockStr = t => { const m = 5 * 60 + t * 16 * 60; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(Math.floor(m % 60)).padStart(2, "0"); };
 
   // ---------- palette ----------
-  const ORANGE = "#e8500f", HIVIS = "#ffd23f", RED = "#e04a3a", GREEN = "#3ddc84";
-  const DIRT = "#8a6a45", DIRT_D = "#6d5236", PIT = "#4a3826";
-  const STEEL = "#39404a", STEEL_L = "#525b66", PAPER = "#f5f2ea";
+  const INK = "#eef1f7", GROUND_C = "#06060c", MUTED = "rgba(238,241,247,.68)", FAINT = "rgba(238,241,247,.54)";
+  const BLUE = "#4d8bff", CYAN = "#22e3ff", VIOLET = "#c94dff", OK = "#4cc38a", BAD = "#f07886";
+  const HIVIS = "#ffd23f", ORANGE = "#e8620f", ORANGE_D = "#b7440a", RED = "#e04a3a", WA = "#4fce5d";
+  const DIRT = "#8a6a45", DIRT_D = "#6b5236", DIRT_L = "#a5835a", CUTFACE = "#5c4630", STEEL = "#39404a", STEEL_L = "#525b66", PAPER = "#f4f0e6";
 
-  // sky keyframes: [t, top, bottom]
-  const SKY_TOP = [[0, "#0d1020"], [0.05, "#2a2450"], [0.10, "#7a4a63"], [0.18, "#4a7fb5"], [0.5, "#3f7ec0"], [0.72, "#4a7fb5"], [0.82, "#8a4a5a"], [0.90, "#231e3e"], [1, "#0d1020"]];
-  const SKY_BOT = [[0, "#1a1c2e"], [0.05, "#6a3a55"], [0.10, "#e8935a"], [0.18, "#a8cbe0"], [0.5, "#9cc4e0"], [0.72, "#a8bcd8"], [0.82, "#e07a4a"], [0.90, "#3a2a4e"], [1, "#1a1c2e"]];
-  const LIGHT = [[0, 0.25], [0.07, 0.45], [0.15, 1], [0.75, 1], [0.87, 0.55], [0.93, 0.3], [1, 0.25]];
-  const lightAt = t => { for (let i = 0; i < LIGHT.length - 1; i++) { if (t <= LIGHT[i + 1][0]) return lerp(LIGHT[i][1], LIGHT[i + 1][1], seg(t, LIGHT[i][0], LIGHT[i + 1][0])); } return 0.25; };
-
-  // ---------- timeline (t: 0 = 05:00, 1 = 21:00) ----------
-  const EV = {
-    plan:   [0.030, 0.115],
-    asb:    [0.130, 0.240],
-    brk:    [0.270, 0.420],  // today: broken whole window; oros: fixed by .34
-    call:   [0.440, 0.520],
-    extra:  [0.600, 0.720],
-    knock:  [0.770, 0.870],
-    night:  [0.870, 0.940],
-    invoice:[0.945, 1.0]
-  };
-  const DAY_SECONDS = 82;
-
-  const moneyTarget = (t, mode) => {
-    if (mode === "today") {
-      let v = 0;
-      if (t > 0.24) v -= 4600;
-      if (t > 0.42) v -= 400;
-      if (t > 0.72) v -= 7200;
-      return v;
-    }
-    let v = 0;
-    if (t > 0.24) v += 9200;
-    if (t > 0.72) v += 7200;
-    return v;
-  };
+  const SKY_TOP = [[0, "#070a16"], [0.06, "#1b1a3a"], [0.10, "#6b3a55"], [0.16, "#3a6ea8"], [0.5, "#3b7fc4"], [0.75, "#3f77b3"], [0.82, "#8a4a4e"], [0.88, "#201b3a"], [1, "#070a16"]];
+  const SKY_BOT = [[0, "#141728"], [0.06, "#5a3350"], [0.10, "#e8925a"], [0.16, "#a9cde3"], [0.5, "#a8d0ea"], [0.75, "#b8c3d8"], [0.82, "#e58a4c"], [0.88, "#3a2a4a"], [1, "#141728"]];
+  const LIGHT = [[0, 0.22], [0.07, 0.4], [0.14, 1], [0.78, 1], [0.86, 0.5], [0.92, 0.28], [1, 0.22]];
 
   // ---------- state ----------
-  let mode = "today";
-  let t = 0;
-  let started = false;   // waits for the first click
-  let playing = false;
-  let moneyShown = 0;
-  let last = performance.now();
+  let act = "today", t = 0, started = false, playing = false, finished = false, finishedAt = 0, endShown = false;
+  let moneyShown = 0, last = performance.now(), scrubbing = false, capOn = true;
 
   // ---------- primitives ----------
   function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
-  function rrect(x, y, w, h, r, c) {
-    ctx.fillStyle = c; ctx.beginPath();
-    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.fill();
+  function rr(x, y, w, h, r, c, stroke) {
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+    if (c) { ctx.fillStyle = c; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
   }
   function circle(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
-  function tri(x1, y1, x2, y2, x3, y3, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.fill(); }
-  function label(txt, x, y, size, c, weight = 800) {
-    ctx.font = `${weight} ${size}px system-ui, sans-serif`;
-    ctx.fillStyle = c; ctx.textAlign = "center"; ctx.fillText(txt, x, y);
+  function poly(pts, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.fill(); }
+  function line(x1, y1, x2, y2, c, w = 2) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+  function txt(s, x, y, size, c, weight = 700, align = "center", ls = 0) {
+    ctx.font = `${weight} ${size}px Archivo, system-ui, sans-serif`;
+    ctx.fillStyle = c; ctx.textAlign = align; ctx.textBaseline = "alphabetic";
+    if ("letterSpacing" in ctx) ctx.letterSpacing = ls + "px";
+    ctx.fillText(s, x, y);
+    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
   }
-  function monoLabel(txt, x, y, size, c) {
-    ctx.font = `700 ${size}px ui-monospace, Consolas, monospace`;
-    ctx.fillStyle = c; ctx.textAlign = "center"; ctx.fillText(txt, x, y);
-  }
+  function grad(x1, x2, y = 0) { const g = ctx.createLinearGradient(x1, y, x2, y); g.addColorStop(0, BLUE); g.addColorStop(0.5, CYAN); g.addColorStop(1, VIOLET); return g; }
+  function glow(x, y, r, color, a) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color.replace("A", a)); g.addColorStop(1, color.replace("A", 0)); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+  function shadow(x, y, w, h, a = 0.25) { ctx.save(); ctx.globalAlpha *= a; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(x, y, w, h, 0, 0, 7); ctx.fill(); ctx.restore(); }
 
-  // ---------- icons ----------
-  function warnIcon(x, y, s, k) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-    tri(0, -s, s * 0.9, s * 0.62, -s * 0.9, s * 0.62, HIVIS);
-    ctx.strokeStyle = "#101216"; ctx.lineWidth = s * 0.16; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(0, -s * 0.42); ctx.lineTo(0, s * 0.14); ctx.stroke();
-    circle(0, s * 0.38, s * 0.09, "#101216");
-    ctx.restore();
-  }
-  function phoneBubble(x, y, s, alpha) {
-    ctx.save(); ctx.globalAlpha *= alpha;
-    rrect(x - s, y - s * 0.72, s * 2, s * 1.44, s * 0.4, "#fff");
-    tri(x - s * 0.3, y + s * 0.66, x + s * 0.25, y + s * 0.66, x - s * 0.45, y + s * 1.15, "#fff");
-    ctx.strokeStyle = RED; ctx.lineWidth = s * 0.2; ctx.lineCap = "round"; ctx.lineJoin = "round";
-    ctx.beginPath();
-    ctx.moveTo(x - s * 0.55, y + s * 0.1);
-    ctx.lineTo(x - s * 0.2, y - s * 0.25); ctx.lineTo(x + s * 0.1, y + s * 0.15); ctx.lineTo(x + s * 0.55, y - s * 0.28);
-    ctx.stroke();
-    ctx.restore();
-  }
-  function micWaves(x, y, s, phase, alpha) {
-    ctx.save(); ctx.globalAlpha *= alpha;
-    ctx.strokeStyle = GREEN; ctx.lineCap = "round";
-    for (let i = 0; i < 3; i++) {
-      const p = (phase + i / 3) % 1;
-      ctx.globalAlpha = alpha * (1 - p);
-      ctx.lineWidth = 3.4;
-      ctx.beginPath(); ctx.arc(x, y, s * (0.4 + p * 1.3), -0.85, 0.85); ctx.stroke();
-    }
-    ctx.restore();
-  }
-  function recordCard(x, y, s, alpha, rot = 0) {
-    ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.rotate(rot);
-    rrect(-s, -s * 0.7, s * 2, s * 1.4, s * 0.16, PAPER);
-    rect(-s, -s * 0.7, s * 2, s * 0.34, ORANGE);
-    ctx.fillStyle = "#b8b2a4";
-    rect(-s * 0.7, -s * 0.1, s * 1.4, s * 0.14, "#b8b2a4");
-    rect(-s * 0.7, s * 0.22, s * 0.9, s * 0.14, "#b8b2a4");
-    ctx.restore();
-  }
-  function paperSheet(x, y, s, alpha, rot) {
-    ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.rotate(rot);
-    rect(-s * 0.6, -s * 0.8, s * 1.2, s * 1.6, PAPER);
-    ctx.fillStyle = "#c9c2b2";
-    rect(-s * 0.38, -s * 0.5, s * 0.76, s * 0.1, "#c9c2b2");
-    rect(-s * 0.38, -s * 0.2, s * 0.76, s * 0.1, "#c9c2b2");
-    rect(-s * 0.38, s * 0.1, s * 0.5, s * 0.1, "#c9c2b2");
-    ctx.restore();
-  }
-  function checkBadge(x, y, s, k) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-    circle(0, 0, s, GREEN);
-    ctx.strokeStyle = "#0c2417"; ctx.lineWidth = s * 0.28; ctx.lineCap = "round"; ctx.lineJoin = "round";
-    ctx.beginPath(); ctx.moveTo(-s * 0.42, 0.05 * s); ctx.lineTo(-s * 0.08, s * 0.38); ctx.lineTo(s * 0.46, -s * 0.32); ctx.stroke();
-    ctx.restore();
-  }
-  function dollarFall(x, y, s, alpha) {
-    ctx.save(); ctx.globalAlpha *= alpha;
-    monoLabel("$", x, y, s, RED);
-    ctx.restore();
-  }
+  // ---------- assets ----------
+  const mark = new Image(); mark.src = "assets/oros-mark.png";
 
-  // ---------- scene pieces ----------
+  // =====================================================================
+  //  WORLD
+  // =====================================================================
   function drawSky(tt) {
-    const g = ctx.createLinearGradient(0, 0, 0, GROUND);
-    g.addColorStop(0, keyColor(SKY_TOP, tt));
-    g.addColorStop(1, keyColor(SKY_BOT, tt));
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND);
-
-    // stars
-    const starA = Math.max(seg(tt, 0.88, 0.97), 1 - seg(tt, 0, 0.05));
-    if (starA > 0.01) {
-      ctx.save(); ctx.globalAlpha = starA * 0.9;
-      for (let i = 0; i < 40; i++) {
-        const sx = (i * 379.7) % W, sy = ((i * 227.3) % (GROUND * 0.55));
-        circle(sx, sy, (i % 3) * 0.5 + 0.7, "#e8ecf5");
-      }
-      ctx.restore();
-    }
-    // sun / moon
-    const sT = seg(tt, 0.05, 0.90);
+    const g = ctx.createLinearGradient(0, 0, 0, G);
+    g.addColorStop(0, keyColor(SKY_TOP, tt)); g.addColorStop(1, keyColor(SKY_BOT, tt));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, G);
+    const starA = Math.max(seg(tt, 0.86, 0.95), 1 - seg(tt, 0, 0.06));
+    if (starA > 0.01) { ctx.save(); ctx.globalAlpha = starA * 0.85; for (let i = 0; i < 70; i++) circle((i * 431.7) % W, (i * 263.3) % (G * 0.6), (i % 3) * 0.5 + 0.6, "#e8ecf5"); ctx.restore(); }
+    const sT = seg(tt, 0.06, 0.87);
     if (sT > 0 && sT < 1) {
-      const sx = lerp(120, 1480, sT), sy = GROUND - 60 - Math.sin(sT * Math.PI) * 520;
-      const glow = ctx.createRadialGradient(sx, sy, 5, sx, sy, 120);
-      glow.addColorStop(0, "rgba(255,220,130,.9)"); glow.addColorStop(1, "rgba(255,220,130,0)");
-      ctx.fillStyle = glow; ctx.fillRect(sx - 120, sy - 120, 240, 240);
-      circle(sx, sy, 34, "#ffdf8a");
+      const sx = lerp(140, 1780, sT), sy = G - 40 - Math.sin(sT * Math.PI) * 640;
+      glow(sx, sy, 200, "rgba(255,214,120,A)", 0.55);
+      circle(sx, sy, 40, "#ffe08e");
     }
-    const moonA = seg(tt, 0.9, 0.96);
-    if (moonA > 0) { ctx.save(); ctx.globalAlpha = moonA; circle(1350, 160, 26, "#dfe4ee"); circle(1340, 152, 22, keyColor(SKY_TOP, tt)); ctx.restore(); }
-
-    // skyline + crane silhouettes
-    ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = "#232a36";
-    rect(40, GROUND - 250, 60, 250, "#232a36"); rect(130, GROUND - 180, 80, 180, "#232a36");
-    rect(1380, GROUND - 220, 70, 220, "#232a36"); rect(1470, GROUND - 300, 60, 300, "#232a36");
-    // tower crane
-    rect(1220, GROUND - 470, 12, 470, "#232a36");
-    rect(1090, GROUND - 470, 300, 10, "#232a36");
-    rect(1216, GROUND - 500, 20, 34, "#232a36");
-    rect(1130, GROUND - 462, 4, 60, "#232a36"); rect(1130, GROUND - 404, 26, 14, "#232a36");
+    const moonA = seg(tt, 0.88, 0.95);
+    if (moonA > 0) { ctx.save(); ctx.globalAlpha = moonA; circle(1580, 170, 30, "#dfe4ee"); circle(1568, 160, 26, keyColor(SKY_TOP, tt)); ctx.restore(); }
+    // distant hills
+    ctx.save(); ctx.globalAlpha = 0.22; poly([[0, G - 120], [300, G - 200], [700, G - 150], [1100, G - 230], [1500, G - 160], [1920, G - 210], [1920, G], [0, G]], "#1c2432"); ctx.restore();
+    // warehouse portal frames + tower crane, silhouettes
+    ctx.save(); ctx.globalAlpha = 0.32; ctx.strokeStyle = "#1e2634"; ctx.lineWidth = 6; ctx.lineCap = "round";
+    for (let i = 0; i < 5; i++) { const x = 1240 + i * 70; ctx.beginPath(); ctx.moveTo(x, G); ctx.lineTo(x, G - 210); ctx.lineTo(x + 70, G - 240); ctx.lineTo(x + 70, G); ctx.stroke(); }
+    ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(1240, G - 210); ctx.lineTo(1590, G - 240); ctx.stroke();
+    rect(560, G - 560, 14, 560, "#1e2634"); rect(400, G - 560, 420, 12, "#1e2634"); rect(554, G - 595, 26, 40, "#1e2634");
+    rect(470, G - 548, 4, 90, "#1e2634"); rect(462, G - 460, 24, 16, "#1e2634");
+    for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.moveTo(400 + i * 60, G - 548); ctx.lineTo(430 + i * 60, G - 595); ctx.stroke(); }
     ctx.restore();
   }
 
-  function drawGround() {
-    rect(0, GROUND, W, H - GROUND, DIRT);
-    rect(0, GROUND, W, 14, DIRT_D);
-    // pit
-    ctx.fillStyle = PIT;
-    ctx.beginPath();
-    ctx.moveTo(880, GROUND); ctx.lineTo(940, GROUND + 90); ctx.lineTo(1240, GROUND + 90); ctx.lineTo(1300, GROUND); ctx.fill();
-    // fence
-    ctx.strokeStyle = "rgba(255,255,255,.28)"; ctx.lineWidth = 3;
-    for (let x = 20; x < W; x += 90) {
-      ctx.beginPath(); ctx.moveTo(x, GROUND - 2); ctx.lineTo(x, GROUND - 40); ctx.stroke();
-    }
-    ctx.beginPath(); ctx.moveTo(0, GROUND - 38); ctx.lineTo(W, GROUND - 38); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, GROUND - 18); ctx.lineTo(W, GROUND - 18); ctx.stroke();
+  function drawGround(tt) {
+    rect(0, G, W, H - G, DIRT);
+    rect(0, G, W, 10, DIRT_D);
+    // haul road (foreground lane)
+    rect(0, G + 46, W, 60, DIRT_L);
+    ctx.save(); ctx.globalAlpha = 0.35; for (let x = -40; x < W; x += 140) rect(x, G + 74, 70, 4, DIRT_D); ctx.restore();
+    // the cut: benched face down to a pit floor
+    poly([[540, G], [600, G + 44], [640, G + 44], [700, G + 104], [960, G + 104], [1010, G]], CUTFACE);
+    poly([[700, G + 104], [960, G + 104], [960, G + 118], [700, G + 118]], "#3f2f20");
+    line(600, G + 44, 640, G + 44, "#7a5f43", 3); line(540, G, 600, G + 44, "#7a5f43", 3); line(640, G + 44, 700, G + 104, "#7a5f43", 3);
+    // fill heap between cut and pad
+    poly([[1010, G], [1060, G - 18], [1130, G - 28], [1190, G - 10], [1220, G]], DIRT_L);
+    // pad 4, trimmed platform
+    rect(1200, G - 12, 260, 12, "#9a7c56"); rect(1200, G - 12, 260, 3, "#b4956a");
+    for (let i = 0; i < 6; i++) { rect(1204 + i * 50, G - 30, 3, 18, "#f3f3f3"); rect(1202 + i * 50, G - 30, 7, 4, "#ff2f7a"); }
+    // laydown area outline
+    ctx.save(); ctx.setLineDash([10, 8]); ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 2; ctx.strokeRect(1470, G - 6, 150, 40); ctx.setLineDash([]); ctx.restore();
+    // drainage trench
+    poly([[1640, G], [1660, G + 64], [1860, G + 64], [1880, G]], "#4a3826");
+    rect(1660, G + 56, 200, 8, "#352818");
+    // spoil beside trench
+    poly([[1780, G - 64], [1800, G - 86], [1840, G - 92], [1880, G - 64]], DIRT_L);
+    // stacked pipes
+    for (let i = 0; i < 3; i++) { circle(1590 + i * 22, G - 12, 11, "#c9c9c9"); circle(1590 + i * 22, G - 12, 7, "#5a5a5a"); }
+    circle(1612, G - 32, 11, "#c9c9c9"); circle(1612, G - 32, 7, "#5a5a5a");
+    // fence along back
+    ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.lineWidth = 2;
+    for (let x = 30; x < W; x += 110) { ctx.beginPath(); ctx.moveTo(x, G - 2); ctx.lineTo(x, G - 44); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(0, G - 42); ctx.lineTo(W, G - 42); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, G - 20); ctx.lineTo(W, G - 20); ctx.stroke();
   }
 
-  function drawOffice(tt) {
-    const x = 120, y = GROUND - 150;
-    // shed
-    rect(x, y, 230, 150, STEEL);
-    rect(x, y, 230, 12, STEEL_L);
-    rect(x - 10, y - 14, 250, 16, ORANGE);
-    // door + window
-    rect(x + 165, y + 46, 44, 104, "#262c34");
-    const nightGlow = seg(tt, 0.82, 0.9);
-    rect(x + 26, y + 42, 60, 46, nightGlow > 0.3 || tt < 0.1 ? "#ffe9a3" : "#9fb8cc");
-    ctx.strokeStyle = STEEL_L; ctx.lineWidth = 4;
-    ctx.strokeRect(x + 26, y + 42, 60, 46);
-    // steps
-    rect(x + 160, GROUND, 56, 8, DIRT_D);
+  function zonePlates() {
+    const plate = (s, x) => { const w = s.length * 9.5 + 30; rr(x - w / 2, G + 118, w, 28, 6, "rgba(6,6,12,.7)"); txt(s, x, G + 137, 12, act === "oros" ? INK : HIVIS, 700, "center", 2); };
+    plate("SITE SHED", 310); plate("CUT / FILL", 800); plate("PAD 4", 1330); plate("DRAINAGE", 1760);
+  }
 
-    // board above office: whiteboard (today) or screen (oros)
-    const bx = x + 8, by = y - 118, bw = 214, bh = 92;
-    if (mode === "today") {
-      rect(bx - 6, by - 6, bw + 12, bh + 12, STEEL_L);
-      rect(bx, by, bw, bh, "#f2f4f5");
-      // messy scribbles
+  // ---------- figures ----------
+  function figure(x, y, o = {}) {
+    // o: hat, vest, walk, ph, tablet, phone, face(1|-1), sit, a
+    ctx.save(); ctx.globalAlpha *= (o.a ?? 1); ctx.translate(x, y); if (o.face === -1) ctx.scale(-1, 1);
+    const bob = o.walk ? Math.abs(Math.sin(o.ph || 0)) * 3 : Math.sin(o.ph || 0) * 1.2;
+    const legA = o.walk ? Math.sin(o.ph || 0) * 9 : 0;
+    // legs
+    rect(-9, -30 - bob, 7, 30 + bob, "#2c3038"); rect(2, -30 - bob, 7, 30 + bob, "#2c3038");
+    if (o.walk) { ctx.save(); ctx.translate(0, -30); rect(-9 + legA * 0.4, 0, 7, 30, "#2c3038"); rect(2 - legA * 0.4, 0, 7, 30, "#2c3038"); ctx.restore(); }
+    // torso
+    rr(-13, -66 - bob, 26, 38, 6, o.vest || ORANGE);
+    rect(-13, -66 - bob, 26, 6, "#d9d9d9"); rect(-13, -50 - bob, 26, 4, "#d9d9d9");
+    // head + hat
+    circle(0, -78 - bob, 10, o.skin || "#c99364");
+    poly([[-13, -84 - bob], [13, -84 - bob], [0, -98 - bob]], o.hat || HIVIS); rect(-14, -85 - bob, 28, 5, o.hat || HIVIS);
+    // hands / props
+    if (o.tablet) { rr(8, -58 - bob, 16, 22, 2, "#1a1f26"); rr(10, -56 - bob, 12, 16, 1, "#7fd3ff"); }
+    if (o.phone) { rr(10, -76 - bob, 8, 14, 2, "#1a1f26"); }
+    if (o.clip) { rr(8, -60 - bob, 14, 20, 2, PAPER); }
+    ctx.restore();
+  }
+
+  // ---------- plant ----------
+  function excavator(x, y, s, ph, working, tt) {
+    const dig = working ? Math.sin(ph) : -0.6;
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    shadow(0, 4, 70, 8);
+    rr(-66, -30, 132, 34, 16, "#262b32"); for (let i = -1; i <= 1; i++) circle(i * 40, -13, 10, "#3c434d");
+    rr(-58, -76, 96, 48, 8, ORANGE); rr(-52, -114, 60, 44, 8, ORANGE);
+    rect(-44, -108, 40, 30, "#bfe0ef"); rect(-66, -80, 12, 50, ORANGE_D);
+    if (tt > 0.76) { circle(-6, -104, 4, "#fff4b0"); glow(-6, -104, 26, "rgba(255,240,170,A)", 0.5); }
+    ctx.save(); ctx.translate(30, -84); ctx.rotate(-0.62 + dig * 0.2);
+    rr(-8, -12, 140, 24, 10, ORANGE_D); ctx.translate(132, 0); ctx.rotate(1.2 + dig * 0.35);
+    rr(-8, -9, 106, 18, 8, ORANGE); ctx.translate(100, 0); ctx.rotate(0.75 + dig * 0.3);
+    poly([[-8, -10], [36, 2], [26, 30], [-12, 16]], "#3c434d");
+    ctx.restore(); ctx.restore();
+  }
+  function truckDog(x, y, loaded, lights, a = 1) {
+    ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y);
+    shadow(0, 2, 120, 8);
+    // dog trailer
+    poly([[-236, -36], [-124, -36], [-124, -70], [-228, -70]], STEEL); rect(-236, -40, 112, 8, STEEL_L);
+    if (loaded) { circle(-200, -72, 14, DIRT_D); circle(-176, -76, 16, DIRT); circle(-150, -72, 12, DIRT_D); }
+    circle(-208, -14, 14, "#20242a"); circle(-208, -14, 6, "#3c434d"); circle(-160, -14, 14, "#20242a"); circle(-160, -14, 6, "#3c434d");
+    line(-124, -50, -108, -50, STEEL_L, 6);
+    // truck body
+    poly([[-108, -36], [4, -36], [4, -70], [-100, -70]], STEEL); rect(-108, -40, 112, 8, STEEL_L);
+    if (loaded) { circle(-74, -72, 14, DIRT_D); circle(-48, -76, 16, DIRT); circle(-22, -72, 12, DIRT_D); }
+    rr(8, -64, 50, 40, 6, ORANGE); rect(16, -60, 28, 18, "#bfe0ef"); rect(2, -30, 60, 8, ORANGE_D);
+    if (lights) { circle(58, -34, 3, "#fff4b0"); glow(66, -34, 30, "rgba(255,240,170,A)", 0.45); }
+    circle(-80, -14, 14, "#20242a"); circle(-80, -14, 6, "#3c434d"); circle(-40, -14, 14, "#20242a"); circle(-40, -14, 6, "#3c434d"); circle(34, -14, 14, "#20242a"); circle(34, -14, 6, "#3c434d");
+    ctx.restore();
+  }
+  function dozer(x, y, face, ph, working) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
+    shadow(0, 2, 60, 7);
+    rr(-54, -28, 108, 30, 14, "#262b32"); for (let i = -1; i <= 1; i++) circle(i * 34, -13, 9, "#3c434d");
+    rr(-48, -66, 80, 40, 8, ORANGE); rr(-30, -100, 46, 36, 6, ORANGE); rect(-24, -94, 34, 24, "#bfe0ef");
+    line(30, -50, 62, -40, ORANGE_D, 8); poly([[58, -58], [78, -58], [80, -4], [56, -4]], "#3c434d");
+    ctx.restore();
+  }
+  function grader(x, y, face, lights) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
+    shadow(0, 2, 100, 7);
+    line(-80, -50, 60, -50, HIVIS, 12); rr(-100, -86, 56, 46, 8, HIVIS); rect(-94, -82, 40, 26, "#bfe0ef");
+    circle(-104, -16, 15, "#20242a"); circle(-104, -16, 6, "#3c434d"); circle(-70, -16, 15, "#20242a"); circle(-70, -16, 6, "#3c434d"); circle(72, -16, 14, "#20242a"); circle(72, -16, 6, "#3c434d");
+    line(-14, -44, 0, -10, "#3c434d", 6); rr(-34, -12, 70, 10, 3, "#3c434d"); rect(56, -60, 6, 44, HIVIS);
+    if (lights) { circle(80, -56, 3, "#fff4b0"); glow(86, -56, 28, "rgba(255,240,170,A)", 0.4); }
+    ctx.restore();
+  }
+  function roller(x, y, face) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
+    shadow(0, 2, 60, 6);
+    rr(-20, -60, 60, 40, 8, HIVIS); rect(-12, -54, 30, 20, "#bfe0ef");
+    circle(-40, -22, 22, "#8a8f96"); circle(-40, -22, 14, "#b8bec6"); circle(40, -18, 16, "#20242a"); circle(40, -18, 7, "#3c434d");
+    line(-40, -40, -12, -46, HIVIS, 6);
+    ctx.restore();
+  }
+  function ute(x, y, a = 1) {
+    ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); shadow(0, 2, 62, 6);
+    rr(-62, -34, 124, 22, 6, "#e8e4da"); rr(-16, -58, 58, 28, 6, "#e8e4da"); rect(-8, -54, 32, 18, "#a9c8da");
+    rect(-60, -46, 44, 14, "#d8d3c8");
+    circle(-38, -10, 12, "#20242a"); circle(-38, -10, 5, "#3c434d"); circle(40, -10, 12, "#20242a"); circle(40, -10, 5, "#3c434d");
+    ctx.restore();
+  }
+  function hatch(x, y) {
+    ctx.save(); ctx.translate(x, y); shadow(0, 2, 50, 6);
+    rr(-50, -32, 100, 20, 6, "#6f8fb4"); rr(-30, -54, 62, 26, 8, "#6f8fb4"); rect(-22, -50, 44, 16, "#c9dcea");
+    circle(-30, -10, 11, "#20242a"); circle(-30, -10, 4, "#3c434d"); circle(30, -10, 11, "#20242a"); circle(30, -10, 4, "#3c434d");
+    ctx.restore();
+  }
+
+  // ---------- dust ----------
+  function dust(x, y, now, seed, n, spread, a) {
+    ctx.save();
+    for (let i = 0; i < n; i++) {
+      const p = ((now * 0.35) + (i * 0.173 + seed)) % 1;
+      const px = x + (i % 2 ? -1 : 1) * p * spread + Math.sin(i * 3 + now) * 6, py = y - p * 60 - i * 3;
+      ctx.globalAlpha = a * (1 - p) * 0.5;
+      circle(px, py, 8 + p * 22, "#c7ad86");
+    }
+    ctx.restore();
+  }
+
+  // =====================================================================
+  //  SCENE LOGIC (identical geometry in both acts)
+  // =====================================================================
+  const standbyK = tt => win(tt, EV.standby[0], EV.standby[1], 0.06, 0.06); // 1 when machines are stopped
+  const daylightOff = tt => tt > EV.knock[0];
+
+  function drawShed(tt, now) {
+    const x = 170, w = 280, top = G - 180;
+    // donga
+    rect(x, top, w, 180, STEEL); rect(x, top, w, 12, STEEL_L); rect(x - 12, top - 14, w + 24, 16, act === "oros" ? "#1a1f2a" : ORANGE);
+    rect(x + w - 66, top + 56, 44, 124, "#262c34"); rect(x + w - 72, G, 60, 8, DIRT_D);
+    // window: lamp on pre-dawn, and at night depending on act
+    const lampNight = act === "today" ? seg(tt, 0.80, 0.84) * (1 - seg(tt, 0.975, 0.99)) : 0;
+    const lamp = Math.max(1 - seg(tt, 0.07, 0.12), lampNight);
+    rect(x + 30, top + 50, 120, 70, lamp > 0.3 ? "#ffe9a3" : "#8fa9bf");
+    if (lamp > 0.3) glow(x + 90, top + 85, 150, "rgba(255,225,150,A)", 0.35 * lamp);
+    ctx.strokeStyle = STEEL_L; ctx.lineWidth = 4; ctx.strokeRect(x + 30, top + 50, 120, 70);
+    // estimator at desk inside (silhouette), morning and month-end
+    const est = Math.max(1 - seg(tt, 0.12, 0.16), seg(tt, 0.92, 0.95));
+    if (est > 0) { ctx.save(); ctx.globalAlpha = est * 0.9; rect(x + 46, top + 96, 60, 8, "#2a2f38"); circle(x + 116, top + 82, 9, "#2a2f38"); rr(x + 104, top + 90, 24, 24, 4, "#2a2f38"); rr(x + 48, top + 80, 30, 18, 2, "#3a4a5c"); ctx.restore(); }
+    // board above the shed
+    drawBoard(tt, now, x + 8, top - 232, 320, 200);
+  }
+
+  // OROS record slots: which are filled at time t, and what they say
+  function slots(tt) {
+    return [
+      tt > 0.225 ? { title: "LATENT CONDITION", line: tt > 0.24 ? "Notice sent 07:31 · " + money(MONEY.variation.full) : "Cut bench 2 · 07:12 · 3 photos" } : null,
+      tt > 0.42 ? { title: "STANDBY", line: "Pad 4 · 09:25 → 11:05 · " + money(MONEY.standby.full) } : null,
+      tt > 0.70 ? { title: "DAYWORKS", line: (tt > 0.74 ? "Sent for sign-off 15:04 · " : "Laydown 1,200 m² · ") + money(MONEY.dayworks.full) } : null,
+    ];
+  }
+
+  function drawBoard(tt, now, bx, by, bw, bh) {
+    if (act === "today") {
+      rect(bx - 8, by - 8, bw + 16, bh + 16, STEEL_L); rect(bx, by, bw, bh, "#f2f4f5");
+      txt("TUE", bx + 16, by + 30, 18, "#3a4450", 800, "left", 1);
       ctx.strokeStyle = "#5a6470"; ctx.lineWidth = 3; ctx.lineCap = "round";
-      for (let i = 0; i < 4; i++) {
-        ctx.beginPath();
-        ctx.moveTo(bx + 12, by + 18 + i * 20);
-        for (let sx = 0; sx <= 5; sx++) ctx.lineTo(bx + 12 + sx * (26 + (i * 7) % 12), by + 18 + i * 20 + ((sx * (i + 3)) % 3) * 3 - 3);
-        ctx.stroke();
-      }
-      // erased smudge + question mark
-      ctx.save(); ctx.globalAlpha = 0.5; rect(bx + 118, by + 12, 84, 66, "#dde1e4"); ctx.restore();
-      label("?", bx + 160, by + 62, 46, RED);
-    } else {
-      rect(bx - 6, by - 6, bw + 12, bh + 12, "#1a1f26");
-      rect(bx, by, bw, bh, "#0e1318");
-      // three record slots
-      const banked = moneyTarget(tt, "oros");
-      const slots = [banked >= 9200, banked >= 16400, tt > 0.87];
-      for (let i = 0; i < 3; i++) {
-        const sx = bx + 12 + i * 66;
-        rrect(sx, by + 12, 56, 44, 5, slots[i] ? "#15352a" : "#1b2230");
-        if (slots[i]) { recordCard(sx + 28, by + 34, 16, 1); checkBadge(sx + 46, by + 20, 8, 1); }
-        else { ctx.strokeStyle = "#2c3546"; ctx.lineWidth = 2; ctx.strokeRect(sx + 12, by + 24, 32, 20); }
-      }
-      // % complete matches site progress
-      const pct = Math.round(seg(tt, 0.08, 0.78) * 62);
-      monoLabel(pct + "%", bx + bw / 2, by + bh - 8, 22, GREEN);
+      for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(bx + 16, by + 56 + i * 26); for (let s = 0; s <= 6; s++) ctx.lineTo(bx + 16 + s * (30 + (i * 7) % 14), by + 56 + i * 26 + ((s * (i + 3)) % 3) * 3 - 3); ctx.stroke(); }
+      ctx.save(); ctx.globalAlpha = 0.6; rect(bx + 190, by + 40, 112, 120, "#dde1e4"); ctx.restore();
+      // half-erased plan gets more chaotic through the day
+      const q = Math.max(win(tt, EV.plan[0], EV.plan[1]), win(tt, EV.call[0], EV.call[1]));
+      if (q > 0) { ctx.save(); ctx.globalAlpha = q; txt("?", bx + 246, by + 122, 64, RED, 800); ctx.restore(); }
+      const x = win(tt, EV.extra[0], EV.extra[1]);
+      if (x > 0) { ctx.save(); ctx.globalAlpha = x * 0.9; line(bx + 214, by + 70, bx + 278, by + 134, RED, 6); line(bx + 278, by + 70, bx + 214, by + 134, RED, 6); ctx.restore(); }
+      return;
     }
-  }
-
-  function drawWorker(x, y, vest, bob) {
-    const dy = Math.sin(bob) * 2;
-    circle(x, y - 46 + dy, 9, "#c99364");                 // head
-    tri(x - 11, y - 51 + dy, x + 11, y - 51 + dy, x, y - 63 + dy, HIVIS); // helmet
-    rect(x - 12, y - 51 + dy, 24, 5, HIVIS);
-    rrect(x - 10, y - 38 + dy, 20, 26, 5, vest);          // torso
-    rect(x - 8, y - 12 + dy, 6, 12, "#2c3038");           // legs
-    rect(x + 2, y - 12 + dy, 6, 12, "#2c3038");
-  }
-
-  function drawHouse(tt) {
-    const x = 520, w = 240;
-    const p = easeInOut(seg(tt, 0.08, 0.78)); // demolition progress
-    const wallH = lerp(150, 46, p);
-    const y = GROUND - wallH;
-    // walls, jagged top
-    ctx.fillStyle = "#b9a88e";
-    ctx.beginPath();
-    ctx.moveTo(x, GROUND);
-    ctx.lineTo(x, y + 12);
-    ctx.lineTo(x + 40, y);
-    ctx.lineTo(x + 70, y + 20);
-    ctx.lineTo(x + 120, y + 4);
-    ctx.lineTo(x + 160, y + 24);
-    ctx.lineTo(x + 205, y + 8);
-    ctx.lineTo(x + w, y + 18);
-    ctx.lineTo(x + w, GROUND);
-    ctx.fill();
-    // window hole
-    if (wallH > 80) rect(x + 40, GROUND - wallH * 0.55, 42, 36, "#4a4038");
-    // roof remnant early
-    if (p < 0.25) { ctx.save(); ctx.globalAlpha = 1 - p / 0.25; tri(x - 14, y + 4, x + 130, y - 60, x + w * 0.62, y + 4, "#7c4a3a"); ctx.restore(); }
-    // rubble grows
-    ctx.fillStyle = "#9c8d75";
-    ctx.beginPath();
-    ctx.moveTo(x + w + 4, GROUND);
-    ctx.quadraticCurveTo(x + w + 60, GROUND - 30 - p * 45, x + w + 130 + p * 30, GROUND);
-    ctx.fill();
-    for (let i = 0; i < 6; i++) circle(x + w + 30 + i * 17, GROUND - 8 - (i % 3) * 9 * p, 6, i % 2 ? "#8a7c66" : "#aa9b82");
-    // skip bin
-    tri(370, GROUND, 380, GROUND - 44, 380, GROUND, ORANGE);
-    ctx.fillStyle = ORANGE;
-    ctx.beginPath(); ctx.moveTo(378, GROUND - 44); ctx.lineTo(500, GROUND - 44); ctx.lineTo(512, GROUND); ctx.lineTo(378, GROUND); ctx.fill();
-    rect(378, GROUND - 44, 134, 8, "#b23c0a");
-  }
-
-  function drawExcavator(tt, now) {
-    const x = 1000, y = GROUND + 60; // sits in pit
-    const brokenUntil = mode === "today" ? EV.brk[1] : 0.34;
-    const broken = tt > EV.brk[0] && tt < brokenUntil;
-    const working = tt > 0.075 && tt < EV.knock[0] && !broken;
-    const dig = working ? Math.sin(now * 2.4) : 0;
-
-    ctx.save(); ctx.translate(x, y);
-    // tracks
-    rrect(-58, -26, 116, 30, 14, "#262b32");
-    for (let i = -1; i <= 1; i++) circle(i * 34, -11, 9, "#3c434d");
-    // body
-    rrect(-50, -66, 84, 42, 8, ORANGE);
-    rrect(-46, -100, 52, 40, 8, ORANGE);
-    rect(-38, -94, 34, 26, "#bfe0ef");            // cab glass
-    rect(-58, -70, 10, 46, "#b23c0a");
-    // boom
+    // OROS glass board
     ctx.save();
-    ctx.translate(28, -74);
-    ctx.rotate(-0.55 + dig * 0.18);
-    rrect(-8, -10, 120, 20, 9, "#c94509");
-    ctx.translate(112, 0);
-    ctx.rotate(1.15 + dig * 0.3);
-    rrect(-7, -8, 92, 16, 8, ORANGE);
-    // bucket
-    ctx.translate(86, 0);
-    ctx.rotate(0.7 + dig * 0.25);
-    ctx.fillStyle = "#3c434d";
-    ctx.beginPath(); ctx.moveTo(-6, -8); ctx.lineTo(30, 2); ctx.lineTo(22, 24); ctx.lineTo(-10, 12); ctx.fill();
-    ctx.restore();
-    ctx.restore();
-
-    // smoke when broken
-    if (broken) {
-      const ph = now * 0.9;
-      for (let i = 0; i < 4; i++) {
-        const p = (ph + i * 0.25) % 1;
-        ctx.save(); ctx.globalAlpha = (1 - p) * 0.55;
-        circle(x - 20 + Math.sin((p + i) * 5) * 10, y - 105 - p * 90, 10 + p * 18, "#7d8894");
-        ctx.restore();
+    ctx.shadowColor = "rgba(34,227,255,.25)"; ctx.shadowBlur = 30;
+    rr(bx - 8, by - 8, bw + 16, bh + 16, 18, "#0b0d16"); ctx.shadowBlur = 0;
+    rr(bx, by, bw, bh, 14, "rgba(255,255,255,.04)", "rgba(255,255,255,.14)");
+    // faint grid
+    ctx.globalAlpha = 0.35; ctx.strokeStyle = "rgba(255,255,255,.08)"; ctx.lineWidth = 1;
+    for (let gx = bx + 20; gx < bx + bw; gx += 20) { ctx.beginPath(); ctx.moveTo(gx, by + 1); ctx.lineTo(gx, by + bh - 1); ctx.stroke(); }
+    for (let gy = by + 20; gy < by + bh; gy += 20) { ctx.beginPath(); ctx.moveTo(bx + 1, gy); ctx.lineTo(bx + bw - 1, gy); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    // mark + eyebrow
+    if (mark.complete && mark.naturalWidth) ctx.drawImage(mark, bx + 12, by + 10, 18, 18);
+    const diary = seg(tt, EV.knock[0] + 0.02, EV.knock[0] + 0.06);
+    txt(diary > 0.5 ? "SITE DIARY · TUESDAY" : "TODAY · TUESDAY", bx + 38, by + 24, 10, FAINT, 700, "left", 2);
+    // progress ring: cut to date
+    const pct = seg(tt, 0.08, 0.78) * 0.58;
+    const cx = bx + 62, cy = by + 112, r = 40;
+    ctx.strokeStyle = "rgba(255,255,255,.10)"; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke();
+    ctx.strokeStyle = grad(cx - r, cx + r); ctx.lineCap = "round"; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2); ctx.stroke();
+    txt(Math.round(pct * 100) + "%", cx, cy + 7, 20, INK, 800);
+    txt("CUT TO DATE", cx, cy + 62, 9, FAINT, 700, "center", 1.5);
+    txt(Math.round(pct / 0.58 * 18400).toLocaleString("en-AU") + " of 32,000 m³", cx, cy + 76, 10, MUTED, 600);
+    // call highlight on the ring
+    const callK = win(tt, EV.call[0], EV.call[1]);
+    if (callK > 0) { ctx.save(); ctx.globalAlpha = callK; ctx.strokeStyle = CYAN; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r + 12 + Math.sin(now * 4) * 2, 0, 7); ctx.stroke(); ctx.restore(); }
+    // record slots
+    const sl = slots(tt);
+    for (let i = 0; i < 3; i++) {
+      const sx = bx + 124, sy = by + 44 + i * 50, sw = bw - 136, sh = 42;
+      if (sl[i]) {
+        rr(sx, sy, sw, sh, 8, "rgba(255,255,255,.06)", "rgba(255,255,255,.12)");
+        ctx.fillStyle = grad(sx, sx + 4); ctx.fillRect(sx, sy + 8, 4, sh - 16);
+        txt(sl[i].title, sx + 14, sy + 17, 10, INK, 800, "left", 1.5);
+        txt(sl[i].line, sx + 14, sy + 32, 10, MUTED, 500, "left");
+        // tick
+        circle(sx + sw - 14, sy + sh / 2, 7, OK); line(sx + sw - 17, sy + sh / 2, sx + sw - 14.5, sy + sh / 2 + 3, "#06060c", 2); line(sx + sw - 14.5, sy + sh / 2 + 3, sx + sw - 10, sy + sh / 2 - 3, "#06060c", 2);
+      } else {
+        ctx.save(); ctx.setLineDash([4, 5]); rr(sx, sy, sw, sh, 8, null, "rgba(255,255,255,.12)"); ctx.setLineDash([]); ctx.restore();
       }
-      warnIcon(x - 20, y - 240, 26, win(tt, EV.brk[0], brokenUntil));
     }
-    // fixed check in oros
-    if (mode === "oros") {
-      const k = win(tt, 0.34, 0.42);
-      if (k > 0) checkBadge(x - 20, y - 230, 22, k);
-    }
-  }
-
-  function drawTruck(tt, now) {
-    // cycle: load at pit edge → drive right off screen → return
-    const period = 0.085;
-    let phase = (tt % period) / period;
-    const idleToday = mode === "today" && tt > EV.brk[0] && tt < EV.brk[1];
-    const parkedNight = tt > EV.knock[0];
-    let x;
-    if (idleToday || parkedNight) x = 1330;
-    else if (phase < 0.35) x = 1330;                                  // loading
-    else if (phase < 0.7) x = lerp(1330, 1750, easeInOut(seg(phase, 0.35, 0.7)));  // out
-    else x = lerp(1750, 1330, easeInOut(seg(phase, 0.7, 1)));         // back
-
-    const y = GROUND;
-    ctx.save(); ctx.translate(x, y);
-    // tray
-    ctx.fillStyle = STEEL;
-    ctx.beginPath(); ctx.moveTo(-96, -34); ctx.lineTo(6, -34); ctx.lineTo(6, -64); ctx.lineTo(-88, -64); ctx.fill();
-    rect(-96, -38, 104, 8, STEEL_L);
-    // dirt load
-    if (!idleToday) { circle(-64, -66, 14, DIRT_D); circle(-38, -68, 16, DIRT); circle(-14, -66, 12, DIRT_D); }
-    // cab
-    rrect(8, -58, 46, 34, 6, ORANGE);
-    rect(16, -54, 24, 16, "#bfe0ef");
-    rect(2, -30, 56, 8, "#b23c0a");
-    // wheels
-    circle(-70, -12, 14, "#20242a"); circle(-70, -12, 6, "#3c434d");
-    circle(-30, -12, 14, "#20242a"); circle(-30, -12, 6, "#3c434d");
-    circle(34, -12, 14, "#20242a"); circle(34, -12, 6, "#3c434d");
-    ctx.restore();
-
-    if (idleToday) {
-      // red idle clock
-      const k = win(tt, EV.brk[0], EV.brk[1]);
-      const cx = x - 30, cy = GROUND - 110;
-      ctx.save(); ctx.globalAlpha = k;
-      circle(cx, cy, 20, RED);
-      ctx.strokeStyle = "#fff"; ctx.lineWidth = 4; ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - 11); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 8 * Math.cos(now * 2), cy + 8 * Math.sin(now * 2)); ctx.stroke();
-      ctx.restore();
-    }
-  }
-
-  function drawUte() {
-    const x = 400, y = GROUND;
-    ctx.save(); ctx.translate(x, y);
-    rrect(-60, -34, 120, 22, 6, "#e8e4da");
-    rrect(-14, -56, 54, 26, 6, "#e8e4da");
-    rect(-6, -52, 30, 16, "#a9c8da");
-    circle(-36, -10, 11, "#20242a"); circle(38, -10, 11, "#20242a");
-    circle(-36, -10, 4, "#3c434d"); circle(38, -10, 4, "#3c434d");
+    // diary complete badge
+    if (diary >= 1 && tt > EV.knock[0] + 0.07) { const k = win(tt, EV.knock[0] + 0.07, 1.01, 0.3, 0.001); ctx.save(); ctx.globalAlpha = Math.min(1, k); rr(bx + bw - 122, by + 8, 110, 22, 11, "rgba(76,195,138,.18)", "rgba(76,195,138,.5)"); txt("DIARY COMPLETE", bx + bw - 67, by + 23, 9, OK, 800, "center", 1.5); ctx.restore(); }
     ctx.restore();
   }
 
-  // flying record card along a bezier from site to office board
-  function flyCard(tt, a, b, fx, fy) {
-    const p = seg(tt, a, b);
-    if (p <= 0 || p >= 1) return;
-    const e = easeInOut(p);
-    const tx = 225, ty = GROUND - 300;
-    const cx = (fx + tx) / 2, cy = Math.min(fy, ty) - 160;
-    const x = (1 - e) * (1 - e) * fx + 2 * (1 - e) * e * cx + e * e * tx;
-    const y = (1 - e) * (1 - e) * fy + 2 * (1 - e) * e * cy + e * e * ty;
-    recordCard(x, y, 18, 1, Math.sin(p * 9) * 0.15);
+  // ---------- record card (the product) ----------
+  function card(x, y, s, alpha, rot, title, lines, opts = {}) {
+    const w = 320, lh = 24, h = 40 + lines.length * lh + 14;
+    ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s); ctx.translate(-w / 2, -h / 2);
+    ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
+    rr(0, 0, w, h, 14, "rgba(10,12,20,.94)"); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    rr(0, 0, w, h, 14, null, "rgba(255,255,255,.16)");
+    ctx.save(); ctx.beginPath(); ctx.roundRect(0, 0, w, h, 14); ctx.clip(); ctx.fillStyle = grad(0, w); ctx.fillRect(0, 0, w, 34); ctx.restore();
+    txt(title, 16, 22, 12, "#06060c", 800, "left", 2);
+    if (opts.time) txt(opts.time, w - 16, 22, 12, "rgba(6,6,12,.75)", 700, "right", 1);
+    lines.forEach((l, i) => txt(l, 16, 60 + i * lh, 15, i === 0 ? INK : MUTED, i === 0 ? 700 : 500, "left"));
+    if (opts.photos) { for (let i = 0; i < opts.photos; i++) { rr(w - 16 - (i + 1) * 30, h - 36, 26, 22, 4, "#2b3550", "rgba(255,255,255,.18)"); circle(w - 16 - (i + 1) * 30 + 9, h - 27, 3, "#ffd27a"); } }
+    if (opts.sig) { line(16, h - 20, 160, h - 20, "rgba(255,255,255,.3)", 1.5); txt("SIGNATURE", 16, h - 26, 8, FAINT, 700, "left", 1.5); }
+    ctx.restore();
+  }
+  // card rises at (fx,fy) over [a0,a1], holds until b0, then flies to board slot i over [b0,b1]
+  function recordCard(tt, a0, a1, b0, b1, fx, fy, slot, title, lines, opts) {
+    if (tt <= a0 || tt >= b1) return;
+    const bx = 178 + 124 + 92, by = G - 180 - 232 + 44 + slot * 50 + 21; // slot centre
+    if (tt < b0) {
+      const k = win(tt, a0, b0 + 0.001, (a1 - a0) / (b0 - a0), 0.001);
+      card(fx, fy, 1.15, Math.min(1, k), 0, title, lines(tt), opts);
+    } else {
+      const p = easeInOut(seg(tt, b0, b1));
+      const cx = (fx + bx) / 2, cy = Math.min(fy, by) - 220;
+      const x = (1 - p) * (1 - p) * fx + 2 * (1 - p) * p * cx + p * p * bx;
+      const y = (1 - p) * (1 - p) * fy + 2 * (1 - p) * p * cy + p * p * by;
+      card(x, y, lerp(1.15, 0.42, p), 1 - easeIn(p) * 0.4, Math.sin(p * 6) * 0.08 * (1 - p), title, lines(tt), opts);
+      if (p > 0.92) { ctx.save(); ctx.globalAlpha = (p - 0.92) / 0.08; glow(bx, by, 80, "rgba(34,227,255,A)", 0.5); ctx.restore(); }
+    }
+  }
+  function waveform(x, y, now, k) {
+    ctx.save(); ctx.globalAlpha *= k;
+    rr(x - 46, y - 18, 92, 36, 18, "rgba(10,12,20,.85)", "rgba(255,255,255,.16)");
+    for (let i = 0; i < 9; i++) { const h = 6 + Math.abs(Math.sin(now * 9 + i * 1.3)) * 16; ctx.fillStyle = grad(x - 36, x + 36); ctx.fillRect(x - 32 + i * 8, y - h / 2, 4, h); }
+    ctx.restore();
+  }
+  function chip(x, y, k, title, sub) {
+    ctx.save(); ctx.globalAlpha *= k; ctx.translate(0, (1 - k) * -12);
+    const w = Math.max(title.length, sub.length) * 7.6 + 44;
+    rr(x - w / 2, y - 24, w, 48, 12, "rgba(10,12,20,.88)", "rgba(255,255,255,.16)");
+    circle(x - w / 2 + 18, y, 5, CYAN); glow(x - w / 2 + 18, y, 16, "rgba(34,227,255,A)", 0.6);
+    txt(title, x - w / 2 + 32, y - 4, 11, INK, 800, "left", 1.5); txt(sub, x - w / 2 + 32, y + 13, 11, MUTED, 500, "left");
+    ctx.restore();
   }
 
-  // papers fluttering away (today, lost records)
+  // ---------- Today's analogue layer ----------
+  function phoneBubble(x, y, s, a) {
+    ctx.save(); ctx.globalAlpha *= a;
+    rr(x - s, y - s * 0.72, s * 2, s * 1.44, s * 0.4, "#fff"); poly([[x - s * 0.3, y + s * 0.66], [x + s * 0.25, y + s * 0.66], [x - s * 0.45, y + s * 1.15]], "#fff");
+    ctx.strokeStyle = RED; ctx.lineWidth = s * 0.2; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.moveTo(x - s * 0.55, y + s * 0.1); ctx.lineTo(x - s * 0.2, y - s * 0.25); ctx.lineTo(x + s * 0.1, y + s * 0.15); ctx.lineTo(x + s * 0.55, y - s * 0.28); ctx.stroke();
+    ctx.restore();
+  }
+  function paper(x, y, s, a, rot) {
+    ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); ctx.rotate(rot);
+    rect(-s * 0.6, -s * 0.8, s * 1.2, s * 1.6, PAPER); for (let i = 0; i < 3; i++) rect(-s * 0.38, -s * 0.5 + i * s * 0.3, s * (0.76 - i * 0.1), s * 0.1, "#c9c2b2");
+    ctx.restore();
+  }
   function lostPapers(tt, a, b, fx, fy, n) {
-    const p = seg(tt, a, b);
-    if (p <= 0 || p >= 1) return;
-    for (let i = 0; i < n; i++) {
-      const pp = clamp(p * 1.3 - i * 0.12, 0, 1);
-      if (pp <= 0) continue;
-      const x = fx + pp * (140 + i * 40) + Math.sin(pp * 8 + i) * 26;
-      const y = fy - pp * (190 + i * 30) + Math.sin(pp * 12 + i * 2) * 14;
-      paperSheet(x, y, 16, 1 - pp, pp * 5 + i);
+    const p = seg(tt, a, b); if (p <= 0 || p >= 1) return;
+    for (let i = 0; i < n; i++) { const pp = clamp(p * 1.3 - i * 0.12, 0, 1); if (pp <= 0) continue; paper(fx + pp * (160 + i * 40) + Math.sin(pp * 8 + i) * 26, fy - pp * (200 + i * 30) + Math.sin(pp * 12 + i * 2) * 14, 16, 1 - pp, pp * 5 + i); }
+  }
+  function sinkingDollars(tt, a, b, fx, n, amount) {
+    const p = seg(tt, a, b); if (p <= 0 || p >= 1) return;
+    ctx.save();
+    for (let i = 0; i < n; i++) { const pp = clamp(p * 1.4 - i * 0.15, 0, 1); if (pp <= 0) continue; ctx.globalAlpha = 1 - pp * pp; txt("$", fx + (i - n / 2) * 30 + Math.sin(pp * 6 + i) * 8, G - 140 + pp * 150, 34, BAD, 800); }
+    if (amount && p > 0.15) { ctx.globalAlpha = Math.min(1, (p - 0.15) * 4) * (1 - seg(p, 0.75, 1)); txt(money(amount), fx, G - 168 + p * 30, 22, BAD, 800); txt("NOT RECORDED", fx, G - 148 + p * 30, 10, BAD, 700, "center", 2); }
+    ctx.restore();
+  }
+  function redClock(x, y, now, k) {
+    ctx.save(); ctx.globalAlpha *= k;
+    circle(x, y, 26, RED); ctx.strokeStyle = "#fff"; ctx.lineWidth = 4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 14); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 10 * Math.cos(now * 2.5), y + 10 * Math.sin(now * 2.5)); ctx.stroke();
+    ctx.restore();
+  }
+  function orosClock(x, y, tt, k) {
+    ctx.save(); ctx.globalAlpha *= k;
+    rr(x - 70, y - 20, 140, 40, 20, "rgba(10,12,20,.88)", "rgba(255,255,255,.16)");
+    const mins = Math.round(clamp((tt - EV.standby[0]) / (EV.standby[1] - EV.standby[0]), 0, 1) * 100);
+    ctx.fillStyle = grad(x - 60, x + 60); ctx.fillRect(x - 60, y + 10, 120 * clamp(mins / 100, 0, 1), 3);
+    txt("STANDBY " + mins + " MIN", x, y + 4, 12, INK, 800, "center", 1.5);
+    ctx.restore();
+  }
+
+  // =====================================================================
+  //  MACHINES AND PEOPLE, positioned by t (same in both acts)
+  // =====================================================================
+  function drawPlant(tt, now) {
+    const sb = standbyK(tt), off = daylightOff(tt), lights = tt > 0.76;
+
+    // 30t excavator on the pit floor, loading trucks on the ramp
+    excavator(770, G + 104, 1, now * 2.2, !off, tt);
+    if (!off) dust(700, G + 60, now, 0.1, 5, 60, 0.6);
+
+    // dozer pushing fill
+    const dzP = (Math.sin(now * 0.5) + 1) / 2;
+    const dzX = lerp(1050, 1150, dzP), dzFace = Math.cos(now * 0.5) >= 0 ? 1 : -1;
+    dozer(off ? 1100 : dzX, G - 8, off ? 1 : dzFace, now, !off);
+    if (!off) dust(dzX - dzFace * 40, G - 10, now, 0.4, 6, 50, 0.7);
+
+    // grader + roller on pad 4 (or the laydown area during the verbal instruction)
+    const extra = win(tt, EV.extra[0] + 0.02, EV.extra[1], 0.15, 0.15);
+    const passP = (Math.sin(now * 0.6) + 1) / 2, face = Math.cos(now * 0.6) >= 0 ? 1 : -1;
+    let gx = lerp(1230, 1420, passP), rx = lerp(1420, 1230, passP);
+    gx = lerp(gx, lerp(1480, 1600, passP), extra); rx = lerp(rx, lerp(1600, 1480, passP), extra);
+    if (sb > 0) { gx = lerp(gx, 1300, sb); rx = lerp(rx, 1400, sb); }
+    if (off) { gx = 1300; rx = 1410; }
+    grader(gx, G - 12, (sb > 0.5 || off) ? 1 : face, lights);
+    roller(rx, G - 12, (sb > 0.5 || off) ? -1 : -face);
+    if (!off && sb < 0.5) dust(gx, G - 8, now, 0.7, 4, 50, 0.4);
+
+    // 8t excavator at the trench + pipe crew
+    excavator(1868, G, 0.62, now * 2.6 + 1, !off, tt);
+    const crewA = 1 - seg(tt, EV.knock[0], EV.knock[0] + 0.03);
+    if (crewA > 0) { figure(1720, G + 60, { vest: ORANGE, ph: now * 3, a: crewA }); figure(1790, G + 60, { vest: HIVIS, ph: now * 3 + 2, face: -1, a: crewA }); }
+    const pipeN = Math.floor(seg(tt, 0.08, 0.77) * 6);
+    for (let i = 0; i < pipeN; i++) { ctx.save(); rect(1668 + i * 30, G + 46, 26, 12, "#c9c9c9"); ctx.restore(); }
+
+    // three truck-and-dogs: load at the ramp, haul left along the front lane, return
+    const period = 0.075;
+    for (let i = 0; i < 3; i++) {
+      let ph = ((tt + i * period / 3) % period) / period;
+      let x, loaded;
+      if (ph < 0.28) { x = 1010; loaded = ph > 0.14; }
+      else if (ph < 0.64) { x = lerp(1010, -260, easeInOut(seg(ph, 0.28, 0.64))); loaded = true; }
+      else { x = lerp(-260, 1010, easeInOut(seg(ph, 0.64, 1))); loaded = false; }
+      // standby: queue in front of pad 4; knock-off: parked
+      const park = [1000, 1320, 1630][i];
+      if (sb > 0) { x = lerp(x, park, sb); loaded = loaded && sb < 0.5; }
+      if (off) { x = park; loaded = false; }
+      truckDog(x, G + 100, loaded, lights && !off);
+      if (!off && sb < 0.3 && ph > 0.28 && ph < 0.64) dust(x - 200, G + 96, now, i * 0.3, 4, 40, 0.5);
     }
   }
 
-  function fallingDollars(tt, a, b, fx, n) {
-    const p = seg(tt, a, b);
-    if (p <= 0 || p >= 1) return;
-    for (let i = 0; i < n; i++) {
-      const pp = clamp(p * 1.4 - i * 0.15, 0, 1);
-      if (pp <= 0) continue;
-      dollarFall(fx + (i - n / 2) * 26 + Math.sin(pp * 6 + i) * 8, GROUND - 150 + pp * 160, 30, 1 - pp * pp);
+  function drawPeople(tt, now) {
+    // ute at the shed, leaves at 17:50
+    const uteX = tt < 0.80 ? 520 : lerp(520, -200, easeIn(seg(tt, 0.80, 0.85)));
+    ute(uteX, G + 40);
+
+    // site engineer: waypoints through the day
+    const SE = [[0, 330], [0.03, 330], [0.10, 330], [0.13, 600], [0.24, 600], [0.27, 1220], [0.42, 1220], [0.44, 340], [0.52, 340], [0.58, 1440], [0.72, 1440], [0.77, 340], [1, 340]];
+    let sx = path(SE, tt), seA = 1, walking = false;
+    for (let i = 0; i < SE.length - 1; i++) if (tt > SE[i][0] && tt < SE[i + 1][0] && SE[i][1] !== SE[i + 1][1]) walking = true;
+    if (act === "oros" && tt > 0.80) { sx = lerp(340, -100, easeIn(seg(tt, 0.80, 0.86))); walking = tt < 0.86; seA = 1 - seg(tt, 0.84, 0.86); }
+    if (act === "today" && tt > 0.985) seA = 1 - seg(tt, 0.985, 0.995);
+    const onPhone = act === "today" && (win(tt, 0.17, 0.22) > 0 || win(tt, EV.knock[0], EV.knock[1]) > 0);
+    if (seA > 0) figure(sx, G, { vest: HIVIS, hat: "#fff", walk: walking, ph: now * 7, tablet: act === "oros", phone: onPhone, face: sx > 700 ? 1 : 1, a: seA });
+
+    // project manager: shed → cut → pad → shed → drainage → leaves in the ute
+    const PM = [[0, 560], [0.12, 560], [0.15, 660], [0.25, 660], [0.28, 1180], [0.42, 1180], [0.44, 380], [0.55, 380], [0.58, 1600], [0.75, 1600], [0.78, 560], [1, 560]];
+    let pmX = path(PM, tt), pmWalk = false; for (let i = 0; i < PM.length - 1; i++) if (tt > PM[i][0] && tt < PM[i + 1][0] && PM[i][1] !== PM[i + 1][1]) pmWalk = true;
+    const pmA = 1 - seg(tt, 0.79, 0.80);
+    if (pmA > 0) figure(pmX, G, { vest: ORANGE, hat: HIVIS, walk: pmWalk, ph: now * 7 + 2, phone: act === "today" && win(tt, ...EV.plan) > 0, a: pmA });
+
+    // head contractor's foreman at pad 4, points at the laydown
+    const fk = win(tt, EV.extra[0], EV.extra[1]);
+    if (fk > 0) { figure(1400, G, { vest: "#d8d3c8", hat: "#ffffff", ph: now * 3, a: fk }); ctx.save(); ctx.globalAlpha = fk; line(1414, G - 60, 1460, G - 52, "#c99364", 6); ctx.restore(); }
+
+    // consultant: arrives late in a hatchback, inspects, leaves
+    const cIn = seg(tt, 0.355, 0.378), cOut = seg(tt, 0.445, 0.47);
+    if (tt > 0.355 && tt < 0.47) {
+      const hx = cOut > 0 ? lerp(1000, -200, easeIn(cOut)) : lerp(-200, 1000, easeOut(cIn));
+      hatch(hx, G + 100);
+      if (tt > 0.378 && tt < 0.445) { const wx = path([[0.378, 1000], [0.395, 1250], [0.43, 1250], [0.445, 1000]], tt); figure(wx, G, { vest: "#6f8fb4", hat: "#fff", walk: tt < 0.395 || tt > 0.43, ph: now * 7, clip: true, face: tt > 0.43 ? -1 : 1 }); }
     }
   }
 
-  // ---------- events ----------
-  function drawEvents(tt, now) {
-    // 05:40 plan
-    {
-      const k = win(tt, ...EV.plan);
+  // =====================================================================
+  //  INFORMATION LAYER — the only thing that differs between acts
+  // =====================================================================
+  function drawInfo(tt, now) {
+    const seX = path([[0, 330], [0.03, 330], [0.10, 330], [0.13, 600], [0.24, 600], [0.27, 1220], [0.42, 1220], [0.44, 340], [0.52, 340], [0.58, 1440], [0.72, 1440], [0.77, 340], [1, 340]], tt);
+
+    // ---- Beat 1 · 05:40 pre-start ----
+    { const k = win(tt, ...EV.plan);
       if (k > 0) {
-        if (mode === "today") {
-          // phone chaos around office
-          for (let i = 0; i < 4; i++) {
-            const a = now * 1.4 + i * 1.6;
-            phoneBubble(320 + Math.cos(a) * (120 + i * 30), GROUND - 260 + Math.sin(a * 1.3) * 46, 17, k * 0.9);
-          }
-        } else {
-          // crew chips snapping into place above sites
-          const spots = [[620, GROUND - 250], [1000, GROUND - 250], [1330, GROUND - 250]];
-          spots.forEach(([sx, sy], i) => {
-            const kk = win(tt, EV.plan[0] + i * 0.012, EV.plan[1]);
-            if (kk <= 0) return;
-            ctx.save(); ctx.globalAlpha = kk;
-            rrect(sx - 26, sy - 20, 52, 40, 8, "rgba(16,20,26,.85)");
-            circle(sx, sy - 4, 8, HIVIS); rect(sx - 9, sy + 2, 18, 10, GREEN);
-            ctx.restore();
-          });
-        }
-      }
-    }
-    // 07:10 asbestos at house
-    {
-      const k = win(tt, ...EV.asb);
-      if (k > 0) {
-        warnIcon(640, GROUND - 235, 30, k);
-        label("ASBESTOS", 640, GROUND - 285, 22, "#fff");
-        if (mode === "today") {
-          phoneBubble(700, GROUND - 320, 18, k);
-          lostPapers(tt, 0.17, 0.25, 640, GROUND - 200, 3);
-          fallingDollars(tt, 0.20, 0.27, 640, 4);
-        } else {
-          micWaves(676, GROUND - 148, 22, now * 0.7 % 1, k);
-          flyCard(tt, 0.165, 0.225, 660, GROUND - 170);
-        }
-      }
-    }
-    // 09:25 breakdown handled in excavator/truck; extra phones today
-    if (mode === "today") {
-      const k = win(tt, EV.brk[0], EV.brk[1]);
-      if (k > 0) {
-        label("BREAKDOWN", 985, GROUND - 300, 22, "#fff");
-        for (let i = 0; i < 3; i++) {
-          const a = now * 1.7 + i * 2.1;
-          phoneBubble(lerp(420, 980, (Math.sin(a) + 1) / 2), GROUND - 340 - i * 26, 15, k * 0.85);
-        }
-      }
-    } else {
-      const k = win(tt, EV.brk[0], 0.36);
-      if (k > 0) label("BREAKDOWN", 985, GROUND - 300, 22, "#fff");
-    }
-    // 12:05 client call at office
-    {
-      const k = win(tt, ...EV.call);
-      if (k > 0) {
-        phoneBubble(150, GROUND - 330, 18, k);
-        if (mode === "today") label("?", 236, GROUND - 316, 42, RED);
+        if (act === "today") { for (let i = 0; i < 4; i++) { const a = now * 1.4 + i * 1.6; phoneBubble(560 + Math.cos(a) * (110 + i * 26), G - 200 + Math.sin(a * 1.3) * 40, 17, k * 0.9); } }
         else {
-          ctx.save(); ctx.globalAlpha = k;
-          rrect(206, GROUND - 352, 92, 46, 10, "rgba(16,20,26,.85)");
-          monoLabel(Math.round(seg(tt, 0.08, 0.78) * 62) + "%", 252, GROUND - 320, 26, GREEN);
-          ctx.restore();
+          [[800, "CUT / FILL", "30t exc · 3 T&D · target 2,400 m³"], [1330, "PAD 4", "Grader · roller · trim to design"], [1760, "DRAINAGE", "8t exc · pipe crew · 60 m"]].forEach(([x, a, b], i) => { const kk = win(tt, EV.plan[0] + i * 0.012, EV.plan[1]); if (kk > 0) chip(x, G - 300, kk, a, b); });
         }
-      }
-    }
-    // 14:50 extras at rubble/second site
-    {
-      const k = win(tt, ...EV.extra);
+      } }
+
+    // ---- Beat 2 · 07:10 latent condition ----
+    { const k = win(tt, ...EV.latent);
       if (k > 0) {
-        label("EXTRAS", 1330, GROUND - 285, 22, "#fff");
-        // builder figure asking
-        ctx.save(); ctx.globalAlpha = k;
-        drawWorker(1272, GROUND, "#d8d3c8", now * 3);
-        rrect(1296, GROUND - 96, 44, 34, 8, "#fff");
-        label("+", 1318, GROUND - 71, 26, "#101216");
-        ctx.restore();
-        if (mode === "today") {
-          // ghost dollars sink, office never sees
-          fallingDollars(tt, 0.64, 0.72, 1330, 5);
-          ctx.save(); ctx.globalAlpha = k * 0.8;
-          ctx.strokeStyle = RED; ctx.lineWidth = 5; ctx.lineCap = "round";
-          // "no signal" to office: crossed eye at board
-          ctx.beginPath(); ctx.moveTo(300, GROUND - 380); ctx.lineTo(340, GROUND - 340); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(340, GROUND - 380); ctx.lineTo(300, GROUND - 340); ctx.stroke();
-          ctx.restore();
+        // the find itself: dark bonded fill in the cut face, both acts
+        ctx.save(); ctx.globalAlpha = k; poly([[640, G + 44], [700, G + 104], [780, G + 104], [740, G + 44]], "#2a2320"); ctx.restore();
+        const wk = win(tt, EV.latent[0], EV.latent[0] + 0.05);
+        if (wk > 0) { ctx.save(); ctx.globalAlpha = wk; poly([[700, G - 236], [726, G - 190], [674, G - 190]], HIVIS); line(700, G - 224, 700, G - 206, "#06060c", 5); circle(700, G - 198, 2.6, "#06060c"); txt("LATENT CONDITION", 700, G - 250, 14, INK, 800, "center", 2); ctx.restore(); }
+        if (act === "today") {
+          const flash = win(tt, 0.168, 0.176, 0.3, 0.7); if (flash > 0) { ctx.save(); ctx.globalAlpha = flash * 0.8; circle(seX + 14, G - 76, 22, "#fff"); ctx.restore(); }
+          phoneBubble(seX + 50, G - 140, 18, win(tt, 0.178, 0.215));
+          lostPapers(tt, 0.19, 0.245, 540, G - 60, 3);
+          sinkingDollars(tt, 0.205, 0.245, 700, 4, MONEY.variation.full);
         } else {
-          micWaves(1366, GROUND - 148, 22, now * 0.7 % 1, k);
-          flyCard(tt, 0.635, 0.70, 1350, GROUND - 170);
+          waveform(seX, G - 130, now, win(tt, 0.16, 0.185));
+          recordCard(tt, 0.168, 0.185, 0.205, 0.228, 700, G - 330, 0, "LATENT CONDITION", () => ["Suspected ACM in fill", "Cut face · bench 2 · Ch 140–190", "Photos attached · 3"], { time: "07:12", photos: 3 });
+          const nk = win(tt, 0.228, 0.262);
+          if (nk > 0) chip(330, G - 470, nk, "VARIATION NOTICE DRAFTED", "Sent to head contractor · 07:31");
         }
+      } }
+
+    // ---- Beat 3 · 09:25 hold point ----
+    { const sk = standbyK(tt);
+      if (sk > 0) {
+        if (act === "today") { redClock(1300, G - 170, now, sk); txt("NOBODY WRITES DOWN WHEN", 1300, G - 215, 12, BAD, 800, "center", 2); }
+        else { orosClock(1300, G - 180, tt, sk); }
       }
+      if (act === "today") sinkingDollars(tt, 0.33, 0.39, 1340, 3, MONEY.standby.full);
+      else { waveform(seX, G - 130, now, win(tt, 0.285, 0.305)); recordCard(tt, 0.29, 0.31, 0.385, 0.42, 1300, G - 330, 1, "STANDBY", tt2 => ["Pad 4 · 09:25 → " + (tt2 < EV.standby[1] ? clockStr(tt2) : "11:05"), "Grader · roller · 3 × truck and dog", "Cause: consultant late for hold point"], { time: "09:25" }); }
     }
-    // 17:30 knock-off
-    {
-      const k = win(tt, ...EV.knock);
+
+    // ---- Beat 4 · 12:05 head contractor call ----
+    { const k = win(tt, ...EV.call);
       if (k > 0) {
-        label("KNOCK-OFF", 800, 150, 24, "#fff");
-        if (mode === "today") {
-          lostPapers(tt, EV.knock[0], EV.knock[1], 620, GROUND - 160, 4);
-          lostPapers(tt, EV.knock[0] + 0.02, EV.knock[1], 1000, GROUND - 160, 4);
-          // whatsapp-green bubbles swarm to office
-          for (let i = 0; i < 5; i++) {
-            const p = clamp(seg(tt, EV.knock[0] + i * 0.012, EV.knock[1] - 0.02), 0, 1);
-            if (p <= 0 || p >= 1) continue;
-            const fx = [620, 1000, 1340, 700, 1100][i];
-            const x = lerp(fx, 260, easeInOut(p)), y = GROUND - 180 - Math.sin(p * Math.PI) * 130;
-            ctx.save(); ctx.globalAlpha = 0.9;
-            rrect(x - 15, y - 11, 30, 22, 8, "#4fce5d");
-            ctx.restore();
-          }
-        } else {
-          [620, 1000, 1340].forEach((fx, i) => {
-            micWaves(fx + 36, GROUND - 148, 22, (now * 0.7 + i * 0.3) % 1, k);
-            flyCard(tt, EV.knock[0] + 0.015 + i * 0.02, EV.knock[0] + 0.06 + i * 0.02, fx, GROUND - 170);
-          });
+        phoneBubble(240, G - 460, 18, k);
+        if (act === "today") { ctx.save(); ctx.globalAlpha = k; rr(300, G - 500, 300, 60, 14, "#fff"); poly([[320, G - 440], [346, G - 440], [306, G - 418]], "#fff"); txt("“How much have you cut?”", 450, G - 478, 15, "#3a4450", 600); txt("“...about half?”", 450, G - 452, 18, RED, 800); ctx.restore(); }
+        else chip(560, G - 460, k, "CUT TO DATE · 18,400 OF 32,000 m³", "58% · read straight off the board");
+      } }
+
+    // ---- Beat 5 · 14:50 verbal instruction ----
+    { const k = win(tt, ...EV.extra);
+      if (k > 0) {
+        const bk = win(tt, EV.extra[0], EV.extra[0] + 0.05);
+        if (bk > 0) { ctx.save(); ctx.globalAlpha = bk; rr(1420, G - 175, 190, 36, 12, "#fff"); poly([[1440, G - 139], [1462, G - 139], [1430, G - 120]], "#fff"); txt("“While you're there...”", 1515, G - 151, 14, "#06060c", 700); ctx.restore(); }
+        if (act === "today") { sinkingDollars(tt, 0.66, 0.72, 1545, 4, MONEY.dayworks.full); ctx.save(); ctx.globalAlpha = k * 0.8; txt("THE OFFICE NEVER SEES IT", 1545, G - 236, 12, BAD, 800, "center", 2); ctx.restore(); }
+        else {
+          waveform(seX, G - 130, now, win(tt, 0.63, 0.655));
+          recordCard(tt, 0.635, 0.655, 0.675, 0.705, 1545, G - 340, 2, "DAYWORKS", () => ["Grade and compact laydown · 1,200 m²", "Instructed by HC foreman · 14:52", "Grader · roller · water cart · 3.5 h"], { time: "14:52", sig: true });
+          const sk2 = win(tt, 0.705, 0.74); if (sk2 > 0) chip(330, G - 470, sk2, "SENT FOR SIGN-OFF", "Dayworks docket · 15:04");
         }
+      } }
+
+    // ---- Beat 6 · 17:30 knock-off ----
+    { const k = win(tt, ...EV.knock);
+      if (k > 0 && act === "today") {
+        lostPapers(tt, EV.knock[0], EV.knock[1], 800, G - 120, 3); lostPapers(tt, EV.knock[0] + 0.02, EV.knock[1], 1300, G - 120, 3);
+        for (let i = 0; i < 6; i++) { const p = seg(tt, EV.knock[0] + i * 0.012, EV.knock[1] - 0.02); if (p <= 0 || p >= 1) continue; const fx = [800, 1300, 1760, 1000, 1500, 1200][i]; const x = lerp(fx, 320, easeInOut(p)), y = G - 200 - Math.sin(p * Math.PI) * 160; ctx.save(); ctx.globalAlpha = 0.9; rr(x - 16, y - 12, 32, 24, 9, WA); ctx.restore(); }
+        // paperwork stack growing in the shed window
+        const st = seg(tt, 0.80, 0.95); if (st > 0) { for (let i = 0; i < Math.floor(st * 6); i++) rect(216, G - 72 - i * 5, 40, 4, i % 2 ? PAPER : "#e2dccd"); }
       }
-    }
-    // night reconcile glow
-    {
-      const k = win(tt, ...EV.night);
-      if (k > 0 && mode === "oros") {
-        ctx.save(); ctx.globalAlpha = k * 0.5 + 0.3 * Math.sin(now * 3) * k;
-        ctx.strokeStyle = GREEN; ctx.lineWidth = 4;
-        ctx.strokeRect(116, GROUND - 280, 238, 108);
-        ctx.restore();
-      }
-      if (k > 0 && mode === "today") {
-        // ops manager still on the phone at night
-        phoneBubble(300, GROUND - 300, 18, k * (0.7 + 0.3 * Math.sin(now * 4)));
-      }
+      if (act === "today") { const late = win(tt, 0.86, 0.985, 0.2, 0.1); if (late > 0) { ctx.save(); ctx.globalAlpha = late; txt("STILL HERE", 310, G - 230, 12, BAD, 800, "center", 3); ctx.restore(); } }
+      if (act === "oros") { const home = win(tt, 0.79, 0.86, 0.2, 0.3); if (home > 0) chip(330, G - 470, home, "SITE DIARY · TUESDAY", "Assembled from 3 records · 17:48"); }
     }
   }
 
-  // ---------- workers ----------
-  function drawCrews(tt, now) {
-    if (tt > EV.knock[1]) return; // gone home
-    const gone = seg(tt, EV.knock[0], EV.knock[1]);
-    ctx.save(); ctx.globalAlpha = 1 - gone;
-    drawWorker(620, GROUND, ORANGE, now * 3);
-    drawWorker(676, GROUND, HIVIS, now * 3 + 2);
-    drawWorker(1366, GROUND, ORANGE, now * 3 + 4);
-    ctx.restore();
-    // supervisor stays at office a bit longer
-    drawWorker(330, GROUND, HIVIS, now * 3 + 1);
-  }
-
-  // ---------- invoice finale ----------
-  function drawInvoice(tt, now) {
-    const k = win(tt, EV.invoice[0], 1.0, 0.25, 0.001);
-    if (k <= 0) return;
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, k) * 0.55;
-    ctx.fillStyle = "#05070a"; ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, k);
-    const cx = W / 2, cy = H / 2 - 20;
-    const pw = 380, ph = 460;
-    ctx.translate(cx, cy);
-    ctx.rotate(-0.02);
-    rrect(-pw / 2, -ph / 2, pw, ph, 8, PAPER);
-    rect(-pw / 2, -ph / 2, pw, 54, mode === "today" ? STEEL : ORANGE);
-    label("INVOICE", 0, -ph / 2 + 37, 26, "#fff");
-    // three line items: bars + amounts
+  // =====================================================================
+  //  PROGRESS CLAIM (the finale, holds)
+  // =====================================================================
+  function drawClaim(tt, now) {
+    const k = win(tt, EV.claim[0], 1.01, 0.3, 0.001); if (k <= 0) return;
+    const a = Math.min(1, k);
+    ctx.save(); ctx.globalAlpha = a * 0.7; ctx.fillStyle = "#04050a"; ctx.fillRect(0, 0, W, H); ctx.restore();
+    const oros = act === "oros";
+    const pw = 640, ph = 700, cx = W / 2 - 60, cy = H / 2 - 10;
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(cx, cy); ctx.rotate(oros ? 0 : -0.015);
+    if (oros) { ctx.shadowColor = "rgba(34,227,255,.22)"; ctx.shadowBlur = 60; rr(-pw / 2, -ph / 2, pw, ph, 20, "rgba(10,12,20,.96)"); ctx.shadowBlur = 0; rr(-pw / 2, -ph / 2, pw, ph, 20, null, "rgba(255,255,255,.16)"); ctx.save(); ctx.beginPath(); ctx.roundRect(-pw / 2, -ph / 2, pw, ph, 20); ctx.clip(); ctx.fillStyle = grad(-pw / 2, pw / 2); ctx.fillRect(-pw / 2, -ph / 2, pw, 6); ctx.restore(); }
+    else { ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 50; rr(-pw / 2, -ph / 2, pw, ph, 6, PAPER); ctx.shadowBlur = 0; }
+    const inkC = oros ? INK : "#1c2028", mutedC = oros ? MUTED : "#6a7280";
+    txt("PROGRESS CLAIM", -pw / 2 + 40, -ph / 2 + 70, 30, inkC, 800, "left", 3);
+    txt("PERIOD 09 · TUESDAY · THREE ITEMS", -pw / 2 + 40, -ph / 2 + 98, 11, mutedC, 700, "left", 2.5);
+    line(-pw / 2 + 40, -ph / 2 + 118, pw / 2 - 40, -ph / 2 + 118, oros ? "rgba(255,255,255,.14)" : "#d8d2c4", 1.5);
     const rows = [
-      { y: -110, amt: 9200,  ok: mode === "oros", half: mode === "today" },
-      { y: -20,  amt: 7200,  ok: mode === "oros", miss: mode === "today" },
-      { y: 70,   amt: 400,   ok: mode === "oros", miss: mode === "today", noAmt: true }
+      { m: MONEY.variation, y: -160, k: seg(tt, EV.claim[0] + 0.004, EV.claim[0] + 0.012), time: "07:12" },
+      { m: MONEY.dayworks,  y: -20,  k: seg(tt, EV.claim[0] + 0.012, EV.claim[0] + 0.020), time: "14:52" },
+      { m: MONEY.standby,   y: 120,  k: seg(tt, EV.claim[0] + 0.020, EV.claim[0] + 0.028), time: "09:25" },
     ];
     rows.forEach(r => {
-      rect(-pw / 2 + 34, r.y, 140, 16, "#c9c2b2");
-      if (r.ok) {
-        if (!r.noAmt) monoLabel("$" + r.amt.toLocaleString(), pw / 2 - 88, r.y + 15, 22, "#1f7a4d");
-        checkBadge(pw / 2 - 34, r.y + 8, 12, 1);
-      } else if (r.half) {
-        monoLabel("$" + (r.amt / 2).toLocaleString(), pw / 2 - 88, r.y + 15, 22, "#8a5a20");
-        // scribble dispute
-        ctx.strokeStyle = RED; ctx.lineWidth = 3; ctx.lineCap = "round";
-        ctx.beginPath(); ctx.moveTo(pw / 2 - 150, r.y + 8); ctx.lineTo(pw / 2 - 26, r.y + 8); ctx.stroke();
+      if (r.k <= 0) return; ctx.save(); ctx.globalAlpha = easeOut(r.k);
+      const L = -pw / 2 + 40, R = pw / 2 - 40;
+      txt(r.m.label, L, r.y, 19, inkC, 700, "left"); txt(r.m.sub, L, r.y + 24, 13, mutedC, 500, "left");
+      if (oros) {
+        for (let i = 0; i < 2; i++) { rr(L + i * 34, r.y + 40, 30, 24, 4, "#2b3550", "rgba(255,255,255,.18)"); circle(L + i * 34 + 10, r.y + 50, 3, "#ffd27a"); }
+        txt("CAPTURED " + r.time + " · VOICE · GPS · PHOTOS", L + 78, r.y + 57, 10, FAINT, 700, "left", 1.5);
+        txt(money(r.m.full), R - 34, r.y + 6, 24, INK, 800, "right");
+        circle(R - 12, r.y - 2, 10, OK); line(R - 16, r.y - 2, R - 13, r.y + 2, "#06060c", 2.5); line(R - 13, r.y + 2, R - 7, r.y - 6, "#06060c", 2.5);
+      } else if (r.m.today > 0) {
+        txt(money(r.m.full), R - 110, r.y + 6, 20, "#9aa1ab", 700, "right"); line(R - 205, r.y, R - 110, r.y, RED, 3);
+        txt(money(r.m.today), R, r.y + 6, 24, "#8a5a20", 800, "right"); txt("LATE NOTICE · DISPUTED · SETTLED AT HALF", L, r.y + 57, 10, RED, 700, "left", 1.5);
       } else {
-        // missing line: dashed void
-        ctx.strokeStyle = RED; ctx.lineWidth = 3; ctx.setLineDash([8, 7]);
-        ctx.strokeRect(pw / 2 - 152, r.y - 8, 128, 32);
-        ctx.setLineDash([]);
-        label("?", pw / 2 - 88, r.y + 16, 26, RED);
+        ctx.save(); ctx.setLineDash([8, 7]); ctx.strokeStyle = RED; ctx.lineWidth = 2.5; ctx.strokeRect(R - 150, r.y - 20, 150, 36); ctx.setLineDash([]); ctx.restore();
+        txt("?", R - 75, r.y + 8, 26, RED, 800); txt(r.m === MONEY.dayworks ? "NO SIGNED DOCKET · NOT CLAIMED" : "NO TIMES RECORDED · NOT CLAIMED", L, r.y + 57, 10, RED, 700, "left", 1.5);
       }
+      ctx.restore();
     });
     // stamp
-    const stampK = win(tt, EV.invoice[0] + 0.02, 1.0, 0.3, 0.001);
-    if (stampK > 0) {
-      ctx.save();
-      ctx.rotate(-0.25);
-      ctx.globalAlpha = Math.min(1, stampK);
-      ctx.scale(2 - Math.min(1, stampK), 2 - Math.min(1, stampK));
-      const col = mode === "today" ? RED : "#1f7a4d";
-      ctx.strokeStyle = col; ctx.lineWidth = 7;
-      ctx.strokeRect(-150, 130, 300, 84);
-      ctx.font = "800 46px system-ui, sans-serif"; ctx.fillStyle = col; ctx.textAlign = "center";
-      ctx.fillText(mode === "today" ? "−$12,200" : "PAID", 0, 190);
+    const sK = win(tt, EV.claim[0] + 0.03, 1.01, 0.3, 0.001);
+    if (sK > 0) {
+      const s = Math.min(1, sK); ctx.save(); ctx.translate(0, 250); ctx.rotate(oros ? -0.04 : -0.14); ctx.globalAlpha = s; ctx.scale(1.8 - s * 0.8, 1.8 - s * 0.8);
+      const col = oros ? CYAN : RED;
+      if (oros) { ctx.shadowColor = "rgba(34,227,255,.6)"; ctx.shadowBlur = 24; }
+      ctx.strokeStyle = oros ? grad(-200, 200) : col; ctx.lineWidth = 6; ctx.beginPath(); ctx.roundRect(-230, -52, 460, 104, 10); ctx.stroke(); ctx.shadowBlur = 0;
+      txt("YOU CLAIMED", 0, -14, 16, col, 800, "center", 4);
+      ctx.fillStyle = oros ? grad(-200, 200) : col; ctx.font = "800 40px Archivo, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.fillText(money(oros ? TOTAL : TODAY_CLAIMED) + " OF " + money(TOTAL), 0, 30);
       ctx.restore();
     }
     ctx.restore();
+    // the general manager reads it
+    const gmK = win(tt, EV.claim[0] + 0.01, 1.01, 0.25, 0.001);
+    if (gmK > 0) { const nod = oros ? Math.max(0, Math.sin(clamp((tt - EV.claim[0] - 0.036) * 90, 0, Math.PI))) * 6 : 0; ctx.save(); ctx.globalAlpha = Math.min(1, gmK) * a; ctx.translate(0, nod); figure(cx + pw / 2 + 110, cy + ph / 2 - 40, { vest: oros ? "#2b3550" : "#3a4048", hat: "#ffffff", ph: 0, face: -1 }); ctx.restore(); }
   }
 
-  // ---------- place labels ----------
-  function sitePlate(txt, x) {
-    const w = txt.length * 10 + 26;
-    rrect(x - w / 2, GROUND + 26, w, 30, 4, "rgba(16,20,26,.78)");
-    label(txt, x, GROUND + 47, 14, HIVIS);
-  }
-  function drawPlates() {
-    sitePlate("OFFICE", 235);
-    sitePlate("SITE 1", 640);
-    sitePlate("SITE 2", 1050);
-    sitePlate("SITE 3", 1380);
-  }
-
-  // ---------- start overlay ----------
-  function drawStartOverlay(now) {
-    ctx.fillStyle = "rgba(8,10,18,.55)";
-    ctx.fillRect(0, 0, W, H);
-    const r = 66 * (1 + Math.sin(now * 2) * 0.03);
-    circle(W / 2, H / 2, r + 10, "rgba(16,18,22,.85)");
-    circle(W / 2, H / 2, r, HIVIS);
-    tri(W / 2 - 16, H / 2 - 28, W / 2 - 16, H / 2 + 28, W / 2 + 32, H / 2, "#101216");
-  }
-
-  // ---------- HUD sync ----------
-  const fmtMoney = v => (v < 0 ? "−$" : v > 0 ? "+$" : "$") + Math.abs(Math.round(v)).toLocaleString();
-  function syncHud() {
-    const mins = 5 * 60 + t * 16 * 60;
-    const hh = String(Math.floor(mins / 60)).padStart(2, "0");
-    const mm = String(Math.floor(mins % 60)).padStart(2, "0");
-    clockEl.textContent = hh + ":" + mm;
-    moneyEl.textContent = fmtMoney(moneyShown);
-    if (!scrubbing) scrub.value = String(Math.round(t * 1000));
-    playBtn.textContent = playing ? "⏸" : "▶";
-  }
-
-  // ---------- main loop ----------
+  // =====================================================================
+  //  FRAME
+  // =====================================================================
   function frame(nowMs) {
-    const now = nowMs / 1000;
-    const dt = Math.min(0.05, (nowMs - last) / 1000);
-    last = nowMs;
-    if (playing) {
-      // when narrating, the audio track is the clock — never seek it mid-play
-      const a = soundOn && tracks[mode];
-      if (a && a.duration > 0 && (!a.paused || a.ended)) {
-        if (a.ended) { t = 0; a.currentTime = 0; a.play().catch(() => {}); }
-        else t = Math.min(a.currentTime / a.duration, 0.9999);
-      } else {
-        t += dt / DAY_SECONDS;
-        if (t >= 1) t = 0;
-      }
+    const now = nowMs / 1000, dt = Math.min(0.05, (nowMs - last) / 1000); last = nowMs;
+    if (playing && !finished) {
+      const a = soundOn && tracks[act] && tracks[act].ok ? tracks[act].el : null;
+      if (a && a.duration > 0 && (!a.paused || a.ended)) { t = a.ended ? 1 : Math.min(a.currentTime / a.duration, 0.99999); }
+      else t += dt / DAY_SECONDS;
+      if (t >= 1) finish(now);
     }
-    const target = moneyTarget(t, mode);
-    moneyShown += (target - moneyShown) * Math.min(1, dt * 6);
-    if (Math.abs(target - moneyShown) < 1) moneyShown = target;
+    if (finished && !endShown && now - finishedAt > 3) showEnd();
 
-    // fit canvas
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const vw = canvas.clientWidth, vh = canvas.clientHeight;
-    if (canvas.width !== vw * dpr || canvas.height !== vh * dpr) {
-      canvas.width = vw * dpr; canvas.height = vh * dpr;
-    }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const target = claimableAt(t);
+    if (scrubbing) moneyShown = target; else { moneyShown += (target - moneyShown) * Math.min(1, dt * 5); if (Math.abs(target - moneyShown) < 1) moneyShown = target; }
+
+    // fit + letterbox
+    const dpr = Math.min(2, window.devicePixelRatio || 1), vw = canvas.clientWidth, vh = canvas.clientHeight;
+    if (canvas.width !== vw * dpr || canvas.height !== vh * dpr) { canvas.width = vw * dpr; canvas.height = vh * dpr; }
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = GROUND_C; ctx.fillRect(0, 0, canvas.width, canvas.height);
     const sc = Math.min(canvas.width / W, canvas.height / H);
     ctx.setTransform(sc, 0, 0, sc, (canvas.width - W * sc) / 2, (canvas.height - H * sc) / 2);
-    // letterbox fill
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#0a0c10"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    // slow push-in, four percent across the day
+    const cam = 1.08 * (1 + 0.04 * t); ctx.translate(W / 2, G + 60); ctx.scale(cam, cam); ctx.translate(-W / 2, -(G + 60));
+
+    drawSky(t); drawGround(t); drawShed(t, now); drawPlant(t, now); drawPeople(t, now); drawInfo(t, now); zonePlates();
+    const l = keyNum(LIGHT, t); ctx.fillStyle = `rgba(6,8,20,${(1 - l) * 0.5})`; ctx.fillRect(-100, -100, W + 200, H + 200);
     ctx.restore();
+    drawClaim(t, now);
 
-    drawSky(t);
-    drawGround();
-    drawHouse(t);
-    drawOffice(t);
-    drawUte();
-    drawExcavator(t, now);
-    drawTruck(t, now);
-    drawCrews(t, now);
-    drawEvents(t, now);
-    drawPlates();
-
-    // day/night dimmer over scene
-    const l = lightAt(t);
-    ctx.fillStyle = `rgba(8,10,18,${(1 - l) * 0.45})`;
-    ctx.fillRect(0, 0, W, H);
-
-    drawInvoice(t, now);
-    if (!started) drawStartOverlay(now);
     syncHud();
-    syncAudio(false);
     if (!fallback) requestAnimationFrame(frame);
   }
-
-  // some embedded webviews never fire requestAnimationFrame — fall back to a timer
   let fallback = false, rafAlive = false;
   requestAnimationFrame(() => { rafAlive = true; });
-  setTimeout(() => {
-    if (!rafAlive) { fallback = true; setInterval(() => frame(performance.now()), 33); }
-  }, 400);
+  setTimeout(() => { if (!rafAlive) { fallback = true; setInterval(() => frame(performance.now()), 33); } }, 400);
+
+  // ---------- HUD ----------
+  function currentCaption() { const list = CAPTIONS[act]; for (const [a, b, s] of list) if (t >= a && t < b) return s; return ""; }
+  function syncHud() {
+    clockEl.textContent = clockStr(Math.min(t, 0.99999));
+    moneyEl.textContent = money(moneyShown);
+    const rec = recordedAt(t, act);
+    moneySubEl.textContent = act === "today" ? (t >= EV.claim[0] ? "SETTLED " + money(TODAY_CLAIMED) : "RECORDED $0") : "RECORDED " + money(rec);
+    if (!scrubbing) scrub.value = String(Math.round(t * 1000));
+    playBtn.textContent = playing ? "⏸" : "▶";
+    const c = capOn ? currentCaption() : ""; if (capEl.textContent !== c) capEl.textContent = c; capEl.classList.toggle("on", !!c && started);
+  }
 
   // ---------- controls ----------
-  function startSim() {
-    if (started) return;
-    started = true;
-    playing = true;
-    soundOn = true;
-    soundBtn.textContent = "🔊";
-    canvas.style.cursor = "";
-    syncAudio(true);
+  function setAct(a, seek = true) { act = a; document.body.dataset.act = a; if (seek) syncAudio(true); }
+  function start(a) {
+    setAct(a, false); started = true; finished = false; endShown = false; t = 0; moneyShown = 0; playing = true; soundOn = true; soundBtn.setAttribute("aria-pressed", "true"); soundBtn.textContent = "🔊";
+    $("title").classList.remove("on"); $("end").classList.remove("on"); document.activeElement?.blur(); syncAudio(true);
   }
-  canvas.style.cursor = "pointer";
-  canvas.addEventListener("click", startSim);
+  function finish(now) { t = 1; playing = false; finished = true; finishedAt = now; for (const k in tracks) tracks[k].el.pause(); }
+  function showEnd() {
+    endShown = true; const e = $("end"), oros = act === "oros";
+    $("endEyebrow").textContent = (oros ? "WITH OROS" : "TODAY") + " · PROGRESS CLAIM";
+    const big = $("endBig"); big.className = "big " + (oros ? "ok" : "bad"); big.textContent = money(oros ? TOTAL : TODAY_CLAIMED) + " of " + money(TOTAL);
+    $("endText").textContent = oros ? `One Tuesday. One site. ${money(LEAK)} your team earned and never claimed. Now multiply by your year.` : `${money(LEAK)} your team earned today and never claimed. Same Tuesday, same site, same crew. Now with OROS.`;
+    const acts = $("endActions"); acts.innerHTML = "";
+    const mk = (label, primary, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "cta" + (primary ? " primary" : ""); b.textContent = label; b.addEventListener("click", fn); acts.appendChild(b); };
+    if (oros) { mk("REPLAY WITH OROS", true, () => start("oros")); mk("WATCH TODAY AGAIN", false, () => start("today")); }
+    else { mk("REPLAY WITH OROS", true, () => start("oros")); mk("WATCH TODAY AGAIN", false, () => start("today")); }
+    e.classList.add("on"); acts.querySelector("button").focus();
+  }
+  function seekTo(v) { t = clamp(v, 0, 0.99999); moneyShown = claimableAt(t); finished = false; endShown = false; $("end").classList.remove("on"); syncAudio(true); }
+  function togglePlay() { if (!started) return start("today"); if (finished) { seekTo(0); playing = true; syncAudio(true); return; } playing = !playing; syncAudio(true); }
+
+  $("startToday").addEventListener("click", () => start("today"));
+  $("startOros").addEventListener("click", () => start("oros"));
+  document.querySelectorAll(".acts button").forEach(b => b.addEventListener("click", () => { if (!started) return start(b.dataset.act); const wasFinished = finished; setAct(b.dataset.act); if (wasFinished) { endShown = false; $("end").classList.remove("on"); finishedAt = performance.now() / 1000; } }));
+  playBtn.addEventListener("click", togglePlay);
+  $("fs").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); });
+  $("capBtn").addEventListener("click", () => { capOn = !capOn; $("capBtn").setAttribute("aria-pressed", String(capOn)); });
+  const keyName = e => {
+    const c = e.code || "", k = (e.key || "").toLowerCase(), n = e.keyCode || e.which || 0;
+    if (c === "Space" || k === " " || k === "spacebar" || n === 32) return "space";
+    if (c === "ArrowRight" || k === "arrowright" || k === "right" || n === 39) return "right";
+    if (c === "ArrowLeft" || k === "arrowleft" || k === "left" || n === 37) return "left";
+    if (c === "KeyT" || k === "t") return "t";
+    if (c === "KeyO" || k === "o") return "o";
+    if (c === "KeyC" || k === "c") return "c";
+    if (c === "KeyF" || k === "f") return "f";
+    if (c === "KeyH" || k === "h") return "h";
+    return "";
+  };
   window.addEventListener("keydown", e => {
-    if (!started && (e.key === " " || e.key === "Enter")) { e.preventDefault(); startSim(); }
-  });
-  document.querySelectorAll(".modes button").forEach(btn => {
-    btn.addEventListener("click", () => {
-      mode = btn.dataset.mode;
-      document.body.dataset.mode = mode;
-      syncAudio(true);
-    });
-  });
-  playBtn.addEventListener("click", () => {
-    if (!started) return startSim();
-    playing = !playing;
-    syncAudio(true);
-  });
+    if (e.repeat) return;
+    const k = keyName(e); if (!k) return;
+    if (e.target && /INPUT|BUTTON/.test(e.target.tagName)) e.target.blur();
+    e.preventDefault();
+    if (k === "space") togglePlay();
+    else if (k === "right") { const n = CHAPTERS.find(c => c.t > t + 0.002); if (n) seekTo(n.t); }
+    else if (k === "left") { const p = [...CHAPTERS].reverse().find(c => c.t < t - 0.02); seekTo(p ? p.t : 0); }
+    else if (k === "t") { if (!started) start("today"); else setAct("today"); }
+    else if (k === "o") { if (!started) start("oros"); else setAct("oros"); }
+    else if (k === "c") $("capBtn").click();
+    else if (k === "f") $("fs").click();
+    else if (k === "h") document.body.classList.toggle("hidehud");
+  }, true);
+  // a focused button must not re-fire on the space keyup
+  window.addEventListener("keyup", e => { if (keyName(e) === "space") e.preventDefault(); }, true);
 
   // ---------- narration ----------
-  const soundBtn = document.getElementById("sound");
-  const tracks = { today: new Audio("narration-today.mp3"), oros: new Audio("narration-oros.mp3") };
-  let soundOn = false, audioMissing = 0;
-  Object.entries(tracks).forEach(([name, a]) => {
-    a.preload = "auto";
-    a.dataset.narration = name;
-    a.addEventListener("canplaythrough", () => { soundBtn.hidden = false; }, { once: true });
-    a.addEventListener("error", () => { if (++audioMissing >= 2) soundBtn.hidden = true; });
-    document.body.appendChild(a);
+  const soundBtn = $("sound");
+  const tracks = { today: { el: new Audio("narration-today.mp3"), ok: false }, oros: { el: new Audio("narration-with-oros.mp3"), ok: false } };
+  let soundOn = true;
+  Object.values(tracks).forEach(tr => {
+    tr.el.preload = "auto";
+    tr.el.addEventListener("canplaythrough", () => { tr.ok = true; soundBtn.hidden = false; }, { once: true });
+    tr.el.addEventListener("error", () => { tr.ok = false; });
   });
-  soundBtn.addEventListener("click", () => {
-    soundOn = !soundOn;
-    soundBtn.textContent = soundOn ? "🔊" : "🔇";
-    syncAudio(true);
-  });
-  // seek only on explicit user actions (mode switch, scrub, resume) — never per frame
+  soundBtn.addEventListener("click", () => { soundOn = !soundOn; soundBtn.textContent = soundOn ? "🔊" : "🔇"; soundBtn.setAttribute("aria-pressed", String(soundOn)); syncAudio(true); });
   function syncAudio(seek) {
-    const active = tracks[mode], other = tracks[mode === "today" ? "oros" : "today"];
-    if (!other.paused) other.pause();
-    const dur = active.duration;
-    if (soundOn && playing && dur > 0) {
-      if (seek) active.currentTime = Math.min(t * dur, dur - 0.05);
-      if (active.paused && !active.ended) active.play().catch(() => {});
-    } else if (!active.paused) {
-      active.pause();
-    }
+    for (const k in tracks) if (k !== act && !tracks[k].el.paused) tracks[k].el.pause();
+    const tr = tracks[act], a = tr.el;
+    if (soundOn && playing && !finished && tr.ok && a.duration > 0) {
+      if (seek) a.currentTime = Math.min(t * a.duration, a.duration - 0.05);
+      if (a.paused) a.play().catch(() => {});
+    } else if (!a.paused) a.pause();
   }
-  let scrubbing = false;
-  scrub.addEventListener("input", () => {
-    scrubbing = true;
-    t = Number(scrub.value) / 1000;
-    const a = tracks[mode];
-    if (!a.paused) a.pause(); // quiet while dragging
-  });
-  scrub.addEventListener("change", () => { scrubbing = false; syncAudio(true); });
+  scrub.addEventListener("input", () => { scrubbing = true; t = Number(scrub.value) / 1000; finished = false; endShown = false; $("end").classList.remove("on"); const a = tracks[act].el; if (!a.paused) a.pause(); });
+  scrub.addEventListener("change", () => { scrubbing = false; if (!started) { started = true; $("title").classList.remove("on"); } syncAudio(true); });
 
-  // event ticks on scrubber
-  const ticks = document.getElementById("ticks");
-  [EV.plan[0], EV.asb[0], EV.brk[0], EV.call[0], EV.extra[0], EV.knock[0], EV.invoice[0]].forEach(p => {
-    const i = document.createElement("i");
-    i.style.left = (p * 100) + "%";
-    ticks.appendChild(i);
+  // chapter ticks with tooltip
+  const ticks = $("ticks"), tip = $("tip");
+  CHAPTERS.forEach(c => {
+    const b = document.createElement("button"); b.type = "button"; b.style.left = (c.t * 100) + "%"; b.setAttribute("aria-label", c.clock + " " + c.name);
+    b.addEventListener("click", () => { if (!started) { started = true; $("title").classList.remove("on"); playing = true; } seekTo(c.t); syncAudio(true); });
+    const show = () => { const r = b.getBoundingClientRect(); tip.innerHTML = `<b>${c.clock}</b>${c.name}`; tip.style.left = (r.left + r.width / 2) + "px"; tip.style.top = (r.top - 10) + "px"; tip.classList.add("on"); };
+    b.addEventListener("mouseenter", show); b.addEventListener("focus", show);
+    b.addEventListener("mouseleave", () => tip.classList.remove("on")); b.addEventListener("blur", () => tip.classList.remove("on"));
+    ticks.appendChild(b);
   });
 
-  document.body.dataset.mode = mode;
+  document.fonts?.load("800 20px Archivo").catch(() => {});
+  // read-only state for QA tooling
+  window.__sim = { get t() { return t; }, get playing() { return playing; }, get act() { return act; }, get finished() { return finished; } };
   requestAnimationFrame(frame);
 })();
 </script>
-
 </body>
 </html>
